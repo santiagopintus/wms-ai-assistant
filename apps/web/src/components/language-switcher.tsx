@@ -31,7 +31,7 @@ export function LanguageSwitcher({ className }: { className?: string }) {
             aria-pressed={isActive}
             onClick={() => router.replace(pathname, { locale: code })}
             className={cn(
-              'px-3 py-1.5 text-sm font-medium transition-colors',
+              'px-2.5 py-1 text-sm font-medium transition-colors',
               isActive
                 ? 'bg-primary text-primary-foreground'
                 : 'bg-background text-muted-foreground hover:bg-muted'

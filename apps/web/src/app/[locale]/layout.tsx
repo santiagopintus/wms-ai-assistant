@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Open_Sans, Fira_Code } from 'next/font/google';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations, setRequestLocale } from 'next-intl/server';
@@ -17,6 +17,16 @@ const firaCode = Fira_Code({
   variable: '--font-fira-code',
   subsets: ['latin'],
 });
+
+// Lets the mobile tab bar reach the screen edge, padded by the safe-area inset.
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
+
+// Runs before first paint so a stored or system dark theme never flashes light.
+const THEME_SCRIPT = `(function(){var d;try{var s=localStorage.getItem('theme');d=s?s==='dark':matchMedia('(prefers-color-scheme: dark)').matches}catch(e){d=false}document.documentElement.classList.add(d?'dark':'light')})()`;
 
 export async function generateMetadata({
   params,
@@ -52,12 +62,11 @@ export default async function LocaleLayout({
   return (
     <html lang={locale} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+
         {/* Font preconnect hints for performance */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-
-        {/* Favicon */}
-        <link rel="icon" href="/favicon.ico" />
       </head>
       <body
         className={`${openSans.variable} ${firaCode.variable} antialiased`}

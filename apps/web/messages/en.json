@@ -21,7 +21,66 @@
       "emptyState": "Ask a question about your inventory to get started.",
       "inputPlaceholder": "Ask the copilot...",
       "thinking": "Thinking...",
-      "error": "Something went wrong. Please try again."
+      "error": "Something went wrong. Please try again.",
+      "send": "Send message",
+      "copy": "Copy answer",
+      "copied": "Copied",
+      "retry": "Retry",
+      "suggestions": {
+        "lowStock": "Which items are low on stock?",
+        "topSellers": "What are the top 5 best sellers?",
+        "fullInventory": "Show me the full inventory",
+        "electronics": "Which electronics are low on stock?"
+      }
+    },
+    "appName": "WMS AI Assistant",
+    "subtitle": "Products, stock and orders in one place.",
+    "nav": {
+      "label": "Main views",
+      "data": "Data",
+      "copilot": "Copilot"
+    },
+    "theme": {
+      "toDark": "Switch to dark theme",
+      "toLight": "Switch to light theme"
+    },
+    "kpi": {
+      "products": "Products",
+      "lowStock": "Low stock",
+      "orders": "Orders",
+      "revenue": "Revenue"
+    },
+    "columns": {
+      "sku": "SKU",
+      "name": "Name",
+      "category": "Category",
+      "price": "Price",
+      "reorderThreshold": "Reorder threshold",
+      "createdAt": "Created",
+      "product": "Product",
+      "stockStatus": "Status",
+      "quantityOnHand": "On hand",
+      "warehouseLocation": "Location",
+      "updatedAt": "Updated",
+      "orderId": "Order ID",
+      "orderedAt": "Ordered",
+      "itemId": "Item ID",
+      "quantity": "Quantity",
+      "unitPrice": "Unit price",
+      "status": {
+        "inStock": "In stock",
+        "low": "Low",
+        "out": "Out"
+      }
+    },
+    "table": {
+      "search": "Search this table...",
+      "noData": "No data yet.",
+      "noResults": "No matching results.",
+      "error": "Couldn't load this data. Please try again later.",
+      "showing": "Showing {from}–{to} of {total}",
+      "previous": "Previous page",
+      "next": "Next page"
     }
   }
 }

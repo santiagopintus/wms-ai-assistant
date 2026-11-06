@@ -1,93 +1,238 @@
 'use client';
 
 import { useChat } from '@ai-sdk/react';
-import { DefaultChatTransport } from 'ai';
-import { SendHorizonal, Sparkles } from 'lucide-react';
+import { DefaultChatTransport, type UIMessage } from 'ai';
+import { Check, Copy, RotateCcw, SendHorizonal, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 
 import { MarkdownMessage } from '@/components/markdown-message';
+import { SlowServerNotice } from '@/components/slow-server-notice';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
-import { cn } from '@/lib/utils';
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
 
-export function CopilotSidebar() {
+const SUGGESTIONS = ['lowStock', 'topSellers', 'fullInventory', 'electronics'] as const;
+
+// How close to the bottom still counts as "following" the conversation.
+const STICK_TO_BOTTOM_PX = 80;
+
+// Larger touch targets below lg, where the app is likely used with a finger.
+const ACTION_BUTTON_CLASS = 'size-9 text-muted-foreground lg:size-6';
+
+function messageText(message: UIMessage) {
+  return message.parts.map((part) => (part.type === 'text' ? part.text : '')).join('');
+}
+
+function CopyButton({ text }: { text: string }) {
+  const t = useTranslations('Dashboard.copilot');
+  const [isCopied, setIsCopied] = useState(false);
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 2000);
+    } catch {
+      // Clipboard access can be denied; the button just doesn't confirm.
+    }
+  }
+
+  const label = isCopied ? t('copied') : t('copy');
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      onClick={handleCopy}
+      aria-label={label}
+      title={label}
+      className={ACTION_BUTTON_CLASS}
+    >
+      {isCopied ? <Check className="text-success" /> : <Copy />}
+    </Button>
+  );
+}
+
+function TypingIndicator() {
+  const t = useTranslations('Dashboard.copilot');
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div role="status" aria-label={t('thinking')} className="flex h-6 items-center gap-1">
+        {[0, 150, 300].map((delay) => (
+          <span
+            key={delay}
+            className="size-1.5 animate-bounce rounded-full bg-primary/70"
+            style={{ animationDelay: `${delay}ms` }}
+          />
+        ))}
+      </div>
+      <SlowServerNotice delayMs={5000} />
+    </div>
+  );
+}
+
+export function CopilotSidebar({ isVisible }: { isVisible: boolean }) {
   const t = useTranslations('Dashboard.copilot');
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const isFollowing = useRef(true);
 
-  const { messages, sendMessage, status, error } = useChat({
+  const { messages, sendMessage, regenerate, status, error } = useChat({
     transport: new DefaultChatTransport({ api: `${BACKEND_URL}/api/chat` }),
   });
 
   const isBusy = status === 'submitted' || status === 'streaming';
+  // Tool-calling steps produce assistant messages with no text yet.
+  const visibleMessages = messages.filter((message) => messageText(message).length > 0);
+  const lastMessage = messages[messages.length - 1];
+  const isAwaitingText =
+    isBusy && (lastMessage?.role !== 'assistant' || messageText(lastMessage).length === 0);
+  const lastVisibleMessage = visibleMessages[visibleMessages.length - 1];
 
+  // Refocus after a reply, but only with a mouse: on touch devices this would
+  // pop open the keyboard over the answer.
   useEffect(() => {
-    if (!isBusy) {
+    if (!isBusy && isVisible && window.matchMedia('(pointer: fine)').matches) {
       inputRef.current?.focus();
     }
-  }, [isBusy]);
+  }, [isBusy, isVisible]);
 
-  function handleSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    const text = draft.trim();
+  // Hiding the panel on mobile resets its scroll position, so isVisible is a
+  // dependency as well.
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (scroller && isFollowing.current) scroller.scrollTop = scroller.scrollHeight;
+  }, [messages, isAwaitingText, error, isVisible]);
+
+  function handleScroll() {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const distance = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+    isFollowing.current = distance < STICK_TO_BOTTOM_PX;
+  }
+
+  function send(text: string) {
     if (!text || isBusy) return;
+    isFollowing.current = true;
     sendMessage({ text });
     setDraft('');
   }
 
+  function handleSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    send(draft.trim());
+  }
+
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2 p-4">
-        <Sparkles className="h-5 w-5 text-primary" />
+      <div className="flex h-12 shrink-0 items-center gap-2 px-4">
+        <Sparkles className="size-4 text-primary" />
         <h2 className="text-sm font-semibold">{t('title')}</h2>
       </div>
 
       <Separator />
 
-      <ScrollArea className="min-h-0 flex-1 p-4">
+      <div
+        ref={scrollRef}
+        onScroll={handleScroll}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"
+      >
         {messages.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('emptyState')}</p>
+          <div className="flex min-h-full flex-col justify-center gap-4">
+            <div className="text-center">
+              <span className="mx-auto mb-3 flex size-10 items-center justify-center rounded-full bg-accent text-primary">
+                <Sparkles className="size-5" />
+              </span>
+              <p className="text-sm text-muted-foreground">{t('emptyState')}</p>
+            </div>
+            <div className="flex flex-col gap-2">
+              {SUGGESTIONS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => send(t(`suggestions.${key}`))}
+                  className="rounded-lg border bg-background px-3 py-2.5 text-left text-sm transition-colors hover:border-primary/40 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                >
+                  {t(`suggestions.${key}`)}
+                </button>
+              ))}
+            </div>
+          </div>
         ) : (
-          <div className="flex flex-col gap-3">
-            {messages.map((message) => (
+          <div className="flex flex-col gap-4">
+            {visibleMessages.map((message) =>
+              message.role === 'user' ? (
+                <div
+                  key={message.id}
+                  className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-3.5 py-2 break-words text-primary-foreground"
+                >
+                  <MarkdownMessage text={messageText(message)} />
+                </div>
+              ) : (
+                <div key={message.id} className="min-w-0">
+                  <MarkdownMessage text={messageText(message)} />
+                  {(!isBusy || message !== lastVisibleMessage) && (
+                    <div className="mt-1 -ml-1 flex items-center gap-0.5">
+                      <CopyButton text={messageText(message)} />
+                      {!isBusy && message === lastVisibleMessage && (
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={() => regenerate()}
+                          aria-label={t('retry')}
+                          title={t('retry')}
+                          className={ACTION_BUTTON_CLASS}
+                        >
+                          <RotateCcw />
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )
+            )}
+            {isAwaitingText && <TypingIndicator />}
+            {error && (
               <div
-                key={message.id}
-                className={cn(
-                  'max-w-[90%] rounded-lg px-3 py-2',
-                  message.role === 'user'
-                    ? 'ml-auto bg-primary text-primary-foreground'
-                    : 'bg-muted text-foreground'
-                )}
+                role="alert"
+                className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
               >
-                {message.parts.map((part, i) =>
-                  part.type === 'text' ? <MarkdownMessage key={i} text={part.text} /> : null
-                )}
+                {t('error')}
+                <Button variant="outline" size="xs" onClick={() => regenerate()}>
+                  <RotateCcw />
+                  {t('retry')}
+                </Button>
               </div>
-            ))}
-            {isBusy && <p className="text-xs text-muted-foreground">{t('thinking')}</p>}
-            {error && <p className="text-xs text-destructive">{t('error')}</p>}
+            )}
           </div>
         )}
-      </ScrollArea>
+      </div>
 
       <Separator />
 
-      <form onSubmit={handleSubmit} className="flex items-center gap-2 p-4">
+      <form onSubmit={handleSubmit} className="flex shrink-0 items-center gap-2 p-3">
         <Input
           ref={inputRef}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           placeholder={t('inputPlaceholder')}
-          className="flex-1"
-          disabled={isBusy}
+          aria-label={t('inputPlaceholder')}
+          enterKeyHint="send"
+          autoComplete="off"
+          className="h-10 flex-1"
         />
-        <Button type="submit" size="icon" disabled={draft.trim().length === 0 || isBusy}>
-          <SendHorizonal className="h-4 w-4" />
+        <Button
+          type="submit"
+          size="icon-lg"
+          aria-label={t('send')}
+          disabled={draft.trim().length === 0 || isBusy}
+        >
+          <SendHorizonal />
         </Button>
       </form>
     </div>

@@ -8,7 +8,13 @@ const DEFAULT_WIDTH = 380;
 const MIN_WIDTH = 280;
 const MAX_WIDTH = 640;
 
-export function ResizableSidebar({ children }: { children: React.ReactNode }) {
+export function ResizableSidebar({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
   const [width, setWidth] = useState(DEFAULT_WIDTH);
   const [isDragging, setIsDragging] = useState(false);
   const dragStart = useRef({ x: 0, width: DEFAULT_WIDTH });
@@ -39,8 +45,12 @@ export function ResizableSidebar({ children }: { children: React.ReactNode }) {
 
   return (
     <aside
-      className="relative flex shrink-0 border-l"
-      style={{ width }}
+      className={cn(
+        // Full width below lg, where the bottom tab bar switches between views.
+        'relative flex w-full min-w-0 bg-card lg:w-(--sidebar-width) lg:shrink-0 lg:border-l',
+        className
+      )}
+      style={{ '--sidebar-width': `${width}px` } as React.CSSProperties}
     >
       <div
         role="separator"
@@ -55,7 +65,7 @@ export function ResizableSidebar({ children }: { children: React.ReactNode }) {
           if (event.key === 'ArrowRight') setWidth((w) => Math.max(MIN_WIDTH, w - 16));
         }}
         className={cn(
-          'absolute top-0 -left-1 z-10 h-full w-2 cursor-col-resize touch-none',
+          'absolute top-0 -left-1 z-10 hidden h-full w-2 cursor-col-resize touch-none lg:block',
           'after:absolute after:top-0 after:left-1/2 after:h-full after:w-px after:-translate-x-1/2 after:bg-transparent after:transition-colors hover:after:bg-ring',
           isDragging && 'after:bg-ring'
         )}

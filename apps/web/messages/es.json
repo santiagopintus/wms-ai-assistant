@@ -21,7 +21,66 @@
       "emptyState": "Haz una pregunta sobre tu inventario para comenzar.",
       "inputPlaceholder": "Pregúntale al copiloto...",
       "thinking": "Pensando...",
-      "error": "Algo salió mal. Inténtalo de nuevo."
+      "error": "Algo salió mal. Inténtalo de nuevo.",
+      "send": "Enviar mensaje",
+      "copy": "Copiar respuesta",
+      "copied": "Copiado",
+      "retry": "Reintentar",
+      "suggestions": {
+        "lowStock": "¿Qué artículos tienen stock bajo?",
+        "topSellers": "¿Cuáles son los 5 productos más vendidos?",
+        "fullInventory": "Muéstrame todo el inventario",
+        "electronics": "¿Qué productos electrónicos tienen stock bajo?"
+      }
+    },
+    "appName": "WMS AI Assistant",
+    "subtitle": "Productos, stock y pedidos en un solo lugar.",
+    "nav": {
+      "label": "Vistas principales",
+      "data": "Datos",
+      "copilot": "Copiloto"
+    },
+    "theme": {
+      "toDark": "Cambiar a tema oscuro",
+      "toLight": "Cambiar a tema claro"
+    },
+    "kpi": {
+      "products": "Productos",
+      "lowStock": "Stock bajo",
+      "orders": "Pedidos",
+      "revenue": "Ingresos"
+    },
+    "columns": {
+      "sku": "SKU",
+      "name": "Nombre",
+      "category": "Categoría",
+      "price": "Precio",
+      "reorderThreshold": "Umbral de reposición",
+      "createdAt": "Creado",
+      "product": "Producto",
+      "stockStatus": "Estado",
+      "quantityOnHand": "Disponible",
+      "warehouseLocation": "Ubicación",
+      "updatedAt": "Actualizado",
+      "orderId": "ID de pedido",
+      "orderedAt": "Pedido el",
+      "itemId": "ID de ítem",
+      "quantity": "Cantidad",
+      "unitPrice": "Precio unitario",
+      "status": {
+        "inStock": "En stock",
+        "low": "Bajo",
+        "out": "Agotado"
+      }
+    },
+    "table": {
+      "search": "Buscar en esta tabla...",
+      "noData": "Todavía no hay datos.",
+      "noResults": "No hay resultados.",
+      "error": "No se pudieron cargar estos datos. Inténtalo más tarde.",
+      "showing": "Mostrando {from}–{to} de {total}",
+      "previous": "Página anterior",
+      "next": "Página siguiente"
     }
   }
 }
