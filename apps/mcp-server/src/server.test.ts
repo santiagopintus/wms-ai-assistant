@@ -125,4 +125,118 @@ describe("wms mcp server", () => {
     const text = (res.contents[0] as { text: string }).text;
     expect(JSON.parse(text)).toEqual({ categories: [{ name: "Tools", products: 3 }], locations: ["A-1"] });
   });
+
+  it("get_all_stock sorts by quantity by default and by name on request", async () => {
+    const { client, db } = await connect();
+    const res = await client.callTool({ name: "get_all_stock", arguments: {} });
+    expect(res.structuredContent).toEqual({
+      items: [
+        { sku: "SKU-1001", name: "Hammer", category: "Tools", price: 12.5, quantityOnHand: 4, warehouseLocation: "A-1" },
+      ],
+    });
+    expect(db.calls.at(-1)?.text).toContain("quantity_on_hand DESC");
+
+    await client.callTool({ name: "get_all_stock", arguments: { sortBy: "name" } });
+    expect(db.calls.at(-1)?.text).toContain("p.name ASC");
+  });
+
+  it("get_all_stock rejects an unknown sort column (no SQL injection through sortBy)", async () => {
+    const { client, db } = await connect();
+    const res = await client.callTool({
+      name: "get_all_stock",
+      arguments: { sortBy: "name; DROP TABLE products" },
+    });
+    expect(res.isError).toBe(true);
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it("get_top_selling_products converts numeric strings and passes bound params", async () => {
+    const { client, db } = await connect();
+    const res = await client.callTool({
+      name: "get_top_selling_products",
+      arguments: { n: 5, periodDays: 30 },
+    });
+    expect(res.structuredContent).toEqual({
+      periodDays: 30,
+      items: [{ sku: "SKU-1001", name: "Hammer", category: "Tools", unitsSold: 9, revenue: 112.5 }],
+    });
+    expect(db.calls.at(-1)?.params).toEqual([30, 5]);
+    expect((res.content as { text: string }[])[0].text).toContain("Hammer (9)");
+  });
+
+  it("get_low_stock_items passes a threshold override", async () => {
+    const { client, db } = await connect();
+    const res = await client.callTool({
+      name: "get_low_stock_items",
+      arguments: { thresholdOverride: 25 },
+    });
+    expect(db.calls.at(-1)?.params).toEqual([25]);
+    expect(res.structuredContent).toEqual({
+      items: [{ sku: "SKU-1001", name: "Hammer", category: "Tools", quantityOnHand: 4, reorderThreshold: 10 }],
+    });
+  });
+
+  it("get_stock_history reports an unknown SKU without erroring", async () => {
+    const { client } = await connect();
+    const res = await client.callTool({
+      name: "get_stock_history",
+      arguments: { sku: "NOPE", days: 7 },
+    });
+    expect(res.isError).toBeFalsy();
+    expect(res.structuredContent).toEqual({ found: false, sku: "NOPE", currentQuantity: null, points: [] });
+  });
+
+  it.each([
+    ["get_stock", { sku: "" }],
+    ["get_stock_history", { sku: "SKU-1001", days: 1 }],
+    ["get_stock_history", { sku: "SKU-1001", days: 365 }],
+    ["get_top_selling_products", { n: 0, periodDays: 7 }],
+    ["get_top_selling_products", { n: 5, periodDays: 1.5 }],
+    ["get_low_stock_items", { thresholdOverride: -1 }],
+  ])("%s rejects invalid input %j before querying", async (name, args) => {
+    const { client, db } = await connect();
+    const res = await client.callTool({ name, arguments: args });
+    expect(res.isError).toBe(true);
+    expect(db.calls).toHaveLength(0);
+  });
+
+  it.each([
+    ["get_stock", { sku: "SKU-1001" }],
+    ["get_all_stock", {}],
+    ["get_top_selling_products", { n: 5, periodDays: 7 }],
+    ["get_low_stock_items", {}],
+    ["get_stock_history", { sku: "SKU-1001", days: 7 }],
+  ])("%s turns a database failure into a generic tool error", async (name, args) => {
+    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    const failing: Queryable = {
+      async query() {
+        throw new Error('password authentication failed for user "wms_mcp_ro" at db.internal:6543');
+      },
+    };
+    const { client } = await connect(failing as ReturnType<typeof fakeDb>);
+    const res = await client.callTool({ name, arguments: args });
+    const text = JSON.stringify(res);
+    expect(res.isError).toBe(true);
+    expect(text).toContain("database query did not complete");
+    expect(text).not.toContain("db.internal");
+    expect(text).not.toContain("wms_mcp_ro");
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it("every successful tool result matches its shared output contract", async () => {
+    const { toolOutputSchemas } = await import("wms-contracts");
+    const { client } = await connect();
+    const calls: [keyof typeof toolOutputSchemas, Record<string, unknown>][] = [
+      ["get_stock", { sku: "SKU-1001" }],
+      ["get_all_stock", {}],
+      ["get_top_selling_products", { n: 5, periodDays: 7 }],
+      ["get_low_stock_items", {}],
+      ["get_stock_history", { sku: "SKU-1001", days: 3 }],
+    ];
+    for (const [name, args] of calls) {
+      const res = await client.callTool({ name, arguments: args });
+      expect(toolOutputSchemas[name].safeParse(res.structuredContent).success).toBe(true);
+    }
+  });
 });

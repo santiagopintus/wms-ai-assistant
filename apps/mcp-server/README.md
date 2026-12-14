@@ -25,6 +25,20 @@ npm run inspect -w mcp-server                           # MCP Inspector over std
 npm test -w mcp-server
 ```
 
+### Tests
+
+- `src/server.test.ts` — every tool, input validation and database failures, over an in-memory transport with a fake DB.
+- `src/integration.test.ts` — every tool against a real, seeded Postgres while connected as the read-only role
+  (also checks the role cannot write). Skipped unless `WMS_IT_DATABASE_URL` is set; CI runs it against a
+  `postgres:16` service:
+
+  ```bash
+  PGHOST=localhost PGUSER=postgres PGPASSWORD=postgres RO_PASSWORD=wms_ro_test scripts/setup-it-db.sh
+  WMS_IT_DATABASE_URL=postgres://wms_mcp_ro:wms_ro_test@localhost:5432/postgres npm test -w mcp-server
+  ```
+
+- `apps/backend/src/chat/mcp-e2e.test.ts` — the backend's MCP client against this server's HTTP app.
+
 ## Use from Claude Desktop (stdio)
 
 ```json
@@ -44,3 +58,4 @@ npm test -w mcp-server
 - DB role is read-only (`supabase/readonly-role.sql`), 5 s statement timeout, `LIMIT`s on list queries.
 - HTTP requires `Authorization: Bearer $MCP_AUTH_TOKEN` (constant-time compare) and rejects unknown browser `Origin`s.
 - Inputs are validated by zod before any query runs; all SQL is parameterized.
+- A failed query returns a generic tool error (`isError`); the real error (host, SQL, role) is only logged server-side.

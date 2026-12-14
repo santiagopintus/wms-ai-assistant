@@ -6,25 +6,24 @@ import { Check, Copy, RotateCcw, SendHorizonal, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 
+import { ChatActionsProvider, type ChatActions } from '@/components/generative/chat-actions';
+import { ToolResult } from '@/components/generative/tool-result';
 import { MarkdownMessage } from '@/components/markdown-message';
 import { SlowServerNotice } from '@/components/slow-server-notice';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
+import { hasVisibleContent, isToolPart, messageText, renderableToolParts } from '@/lib/tool-parts';
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
 
-const SUGGESTIONS = ['lowStock', 'topSellers', 'fullInventory', 'electronics'] as const;
+const SUGGESTIONS = ['lowStock', 'topSellers', 'trend', 'fullInventory'] as const;
 
 // How close to the bottom still counts as "following" the conversation.
 const STICK_TO_BOTTOM_PX = 80;
 
 // Larger touch targets below lg, where the app is likely used with a finger.
 const ACTION_BUTTON_CLASS = 'size-9 text-muted-foreground lg:size-6';
-
-function messageText(message: UIMessage) {
-  return message.parts.map((part) => (part.type === 'text' ? part.text : '')).join('');
-}
 
 function CopyButton({ text }: { text: string }) {
   const t = useTranslations('Dashboard.copilot');
@@ -53,6 +52,29 @@ function CopyButton({ text }: { text: string }) {
     >
       {isCopied ? <Check className="text-success" /> : <Copy />}
     </Button>
+  );
+}
+
+/**
+ * An assistant turn in stream order: each tool call renders as its component
+ * (skeleton while running) and text parts as markdown, so the table or chart
+ * appears as soon as the tool returns, before the reply text streams in.
+ */
+function AssistantParts({ message }: { message: UIMessage }) {
+  const toolParts = new Set(renderableToolParts(message));
+
+  return (
+    <div className="flex flex-col gap-2">
+      {message.parts.map((part, index) => {
+        if (part.type === 'text') {
+          return part.text ? <MarkdownMessage key={index} text={part.text} /> : null;
+        }
+        if (isToolPart(part) && toolParts.has(part)) {
+          return <ToolResult key={part.toolCallId} part={part} />;
+        }
+        return null;
+      })}
+    </div>
   );
 }
 
@@ -87,8 +109,8 @@ export function CopilotSidebar({ isVisible }: { isVisible: boolean }) {
   });
 
   const isBusy = status === 'submitted' || status === 'streaming';
-  // Tool-calling steps produce assistant messages with no text yet.
-  const visibleMessages = messages.filter((message) => messageText(message).length > 0);
+  // Hide the empty assistant message that exists before the first part arrives.
+  const visibleMessages = messages.filter(hasVisibleContent);
   const lastMessage = messages[messages.length - 1];
   const isAwaitingText =
     isBusy && (lastMessage?.role !== 'assistant' || messageText(lastMessage).length === 0);
@@ -123,6 +145,8 @@ export function CopilotSidebar({ isVisible }: { isVisible: boolean }) {
     setDraft('');
   }
 
+  const chatActions: ChatActions = { ask: send, retry: () => regenerate(), isBusy };
+
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     send(draft.trim());
@@ -137,81 +161,83 @@ export function CopilotSidebar({ isVisible }: { isVisible: boolean }) {
 
       <Separator />
 
-      <div
-        ref={scrollRef}
-        onScroll={handleScroll}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"
-      >
-        {messages.length === 0 ? (
-          <div className="flex min-h-full flex-col justify-center gap-4">
-            <div className="text-center">
-              <span className="mx-auto mb-3 flex size-10 items-center justify-center rounded-full bg-accent text-primary">
-                <Sparkles className="size-5" />
-              </span>
-              <p className="text-sm text-muted-foreground">{t('emptyState')}</p>
-            </div>
-            <div className="flex flex-col gap-2">
-              {SUGGESTIONS.map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => send(t(`suggestions.${key}`))}
-                  className="rounded-lg border bg-background px-3 py-2.5 text-left text-sm transition-colors hover:border-primary/40 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-                >
-                  {t(`suggestions.${key}`)}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-4">
-            {visibleMessages.map((message) =>
-              message.role === 'user' ? (
-                <div
-                  key={message.id}
-                  className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-3.5 py-2 break-words text-primary-foreground"
-                >
-                  <MarkdownMessage text={messageText(message)} />
-                </div>
-              ) : (
-                <div key={message.id} className="min-w-0">
-                  <MarkdownMessage text={messageText(message)} />
-                  {(!isBusy || message !== lastVisibleMessage) && (
-                    <div className="mt-1 -ml-1 flex items-center gap-0.5">
-                      <CopyButton text={messageText(message)} />
-                      {!isBusy && message === lastVisibleMessage && (
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          onClick={() => regenerate()}
-                          aria-label={t('retry')}
-                          title={t('retry')}
-                          className={ACTION_BUTTON_CLASS}
-                        >
-                          <RotateCcw />
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )
-            )}
-            {isAwaitingText && <TypingIndicator />}
-            {error && (
-              <div
-                role="alert"
-                className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
-              >
-                {t('error')}
-                <Button variant="outline" size="xs" onClick={() => regenerate()}>
-                  <RotateCcw />
-                  {t('retry')}
-                </Button>
+      <ChatActionsProvider value={chatActions}>
+        <div
+          ref={scrollRef}
+          onScroll={handleScroll}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"
+        >
+          {messages.length === 0 ? (
+            <div className="flex min-h-full flex-col justify-center gap-4">
+              <div className="text-center">
+                <span className="mx-auto mb-3 flex size-10 items-center justify-center rounded-full bg-accent text-primary">
+                  <Sparkles className="size-5" />
+                </span>
+                <p className="text-sm text-muted-foreground">{t('emptyState')}</p>
               </div>
-            )}
-          </div>
-        )}
-      </div>
+              <div className="flex flex-col gap-2">
+                {SUGGESTIONS.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => send(t(`suggestions.${key}`))}
+                    className="rounded-lg border bg-background px-3 py-2.5 text-left text-sm transition-colors hover:border-primary/40 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                  >
+                    {t(`suggestions.${key}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {visibleMessages.map((message) =>
+                message.role === 'user' ? (
+                  <div
+                    key={message.id}
+                    className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-3.5 py-2 break-words text-primary-foreground"
+                  >
+                    <MarkdownMessage text={messageText(message)} />
+                  </div>
+                ) : (
+                  <div key={message.id} className="min-w-0">
+                    <AssistantParts message={message} />
+                    {(!isBusy || message !== lastVisibleMessage) && (
+                      <div className="mt-1 -ml-1 flex items-center gap-0.5">
+                        {messageText(message) && <CopyButton text={messageText(message)} />}
+                        {!isBusy && message === lastVisibleMessage && (
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            onClick={() => regenerate()}
+                            aria-label={t('retry')}
+                            title={t('retry')}
+                            className={ACTION_BUTTON_CLASS}
+                          >
+                            <RotateCcw />
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              )}
+              {isAwaitingText && <TypingIndicator />}
+              {error && (
+                <div
+                  role="alert"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+                >
+                  {t('error')}
+                  <Button variant="outline" size="xs" onClick={() => regenerate()}>
+                    <RotateCcw />
+                    {t('retry')}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </ChatActionsProvider>
 
       <Separator />
 

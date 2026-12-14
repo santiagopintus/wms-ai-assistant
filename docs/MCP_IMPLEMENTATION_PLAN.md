@@ -41,8 +41,8 @@ herramientas tipadas y de solo lectura; el MCP solo tiene un rol de BD sin permi
 | 1 | Servidor MCP (`apps/mcp-server`) | ✅ Hecha (rama `claude/mcp-server`) |
 | 2 | Contratos compartidos | ✅ |
 | 3 | Backend como cliente MCP | ✅ |
-| 4 | UI generativa | ⬜ |
-| 5 | Calidad y pruebas | ⬜ |
+| 4 | UI generativa | ✅ (stretch de escritura pendiente) |
+| 5 | Calidad y pruebas | ✅ (evals: falta la primera corrida con Groq) |
 | 6 | Seguridad y observabilidad | ⬜ |
 | 7 | Despliegue a producción | ⬜ |
 | 8 | Cierre: documentación del MCP y borrado de este plan | ⬜ |
@@ -89,45 +89,63 @@ Objetivo: una sola fuente de verdad para las formas de salida.
 
 **Aceptación:** el chat existente funciona igual, pero el backend ya no contiene definiciones de tools.
 
-## Fase 4 — UI generativa (`apps/web`)
+## Fase 4 — UI generativa (`apps/web`) ✅
 
 > `apps/web/AGENTS.md`: este Next.js (16.x) tiene cambios incompatibles. Leer
 > `node_modules/next/dist/docs/` antes de tocar rutas, proxy o convenciones.
 
-- [ ] En `copilot-sidebar.tsx` iterar `message.parts` (hoy solo se lee `type === 'text'`). Manejar partes
-      `tool-<nombre>` y sus estados: `input-streaming`, `input-available`, `output-available`, `output-error`.
-- [ ] Registro `tool → componente` en `components/generative/` con validación `safeParse` del contrato:
+- [x] `copilot-sidebar.tsx` recorre `message.parts` en orden: texto → markdown, tool → componente. Las tools MCP
+      llegan como partes `dynamic-tool` (también se aceptan `tool-<nombre>`); estados `input-streaming`,
+      `input-available`, `output-available`, `output-error`, y `isError` del `CallToolResult` (`lib/tool-parts.ts`).
+- [x] Registro `tool → componente` en `components/generative/tool-result.tsx`, tipado contra `wms-contracts`;
+      `structuredContent` se valida con `parseToolOutput` (`safeParse`) y si no cumple el contrato no se pinta:
 
   | Tool | Componente |
   | --- | --- |
-  | `get_stock` | Tarjeta de producto con barra de nivel vs. umbral |
-  | `get_top_selling_products` | Gráfico de barras D3 |
-  | `get_low_stock_items` | Tabla con badges de severidad (reutiliza `data-table`) |
-  | `get_all_stock` | Tabla ordenable |
-  | `get_stock_history` | Gráfico de línea D3 con tooltip (marcar "estimado") |
+  | `get_stock` | `StockCard`: tarjeta con barra de nivel vs. umbral (`role="meter"`) |
+  | `get_top_selling_products` | `TopSellersChart`: barras horizontales D3 (nombre sobre la barra: cabe en 280px) |
+  | `get_low_stock_items` | `LowStockTable`: `DataTable` compacta, más urgentes primero, badges de severidad |
+  | `get_all_stock` | `AllStockTable`: `DataTable` compacta, ordenable y con búsqueda |
+  | `get_stock_history` | `StockHistoryChart`: línea D3 con tooltip (puntero y flechas), badge "Estimado" |
 
-- [ ] Estados de carga (skeleton), vacío ("sin resultados") y error con reintento.
-- [ ] Interactividad: clic en fila/barra envía un mensaje de seguimiento (ej. historial del SKU).
-- [ ] Accesibilidad: gráficos con `aria-label`/tabla alternativa, foco y contraste en modo oscuro.
-- [ ] Responsive: los componentes caben en la barra lateral redimensionable y en móvil.
-- [ ] i18n: textos nuevos en `messages/en.json` y `messages/es.json`.
-- [ ] Mantener `useChat` con el filtro de mensajes sin texto, pero mostrar el componente mientras llega el texto.
-- [ ] (Stretch) Tool de escritura `create_reorder_request` con tarjeta de confirmación (human-in-the-loop,
-      `addToolResult`) y rol de BD separado con permiso mínimo.
+- [x] Estados de carga (skeleton), vacío (SKU inexistente, sin ventas, nada bajo el umbral) y error con
+      reintento (`regenerate`); el detalle técnico del error queda plegado en "Detalles".
+- [x] Interactividad: clic/Enter en una barra o en el botón de tendencia de una fila/tarjeta envía la pregunta de
+      seguimiento ("Muestra la tendencia de SKU-X en los últimos 30 días"); deshabilitado mientras responde.
+- [x] Accesibilidad: gráficos `role="img"` con `<title>`/`<desc>` y tabla alternativa `sr-only`; barras como
+      botones con foco visible; colores por variables de tema (modo oscuro).
+- [x] Responsive: `DataTable` gana `variant="compact"` (siempre tabla, densa) y los gráficos siguen el ancho del
+      panel con `ResizeObserver`. E2E verifica que no haya scroll horizontal en escritorio ni en móvil.
+- [x] i18n: `Dashboard.copilot.tools.*` en `messages/en.json` y `messages/es.json`; nueva sugerencia de tendencia.
+- [x] Los mensajes con solo tool calls ya se muestran (componente visible mientras llega el texto); se siguen
+      ocultando los mensajes vacíos.
+- [ ] (Stretch, pendiente) Tool de escritura `create_reorder_request` con tarjeta de confirmación
+      (human-in-the-loop, `addToolResult`) y rol de BD separado con permiso mínimo.
 
 **Aceptación:** "¿qué está bajo el umbral?" muestra una tabla en vivo; "tendencia de SKU-1001" muestra un
 gráfico; ninguno depende de que el modelo transcriba los datos.
 
-## Fase 5 — Calidad y pruebas
+## Fase 5 — Calidad y pruebas ✅
 
-- [ ] Servidor MCP: pruebas de cada tool, de validación de entrada y de errores de BD (ya parcial).
-- [ ] Prueba de integración contra Postgres real (contenedor en CI) con el seed.
-- [ ] Backend: prueba end-to-end cliente MCP ↔ servidor MCP en memoria.
-- [ ] Web: pruebas de componentes con fixtures por tool, incluidos datos inválidos.
-- [ ] E2E (Playwright): pregunta → componente renderizado, con LLM simulado para determinismo.
-- [ ] Evals ligeros del modelo: 10–15 preguntas con la herramienta esperada; correr manualmente antes de
-      cada release (Groq/Llama pueden enviar `null` o argumentos erróneos).
-- [ ] CI (GitHub Actions): `lint`, `build`, `test` de todos los workspaces en cada PR.
+- [x] Servidor MCP (`server.test.ts`, 25 pruebas): cada tool, validación de entrada (rangos, `sortBy` fuera del
+      enum, `null` de Groq) y errores de BD. Cambio de comportamiento: un fallo de BD ahora devuelve un error de tool
+      genérico (`isError`) y el detalle (host, rol, SQL) solo se registra en el servidor.
+- [x] Integración contra Postgres real (`integration.test.ts`): las 5 tools + resource sobre datos del seed,
+      conectado como `wms_mcp_ro`, y comprobación de que el rol no puede escribir. Se salta sin
+      `WMS_IT_DATABASE_URL`; `scripts/setup-it-db.sh` prepara la BD (schema, rol, seed). `SUPABASE_DB_SSL=false`
+      permite Postgres sin TLS.
+- [x] Backend (`chat/mcp-e2e.test.ts`): cliente MCP real ↔ app HTTP real de `apps/mcp-server` (Bearer incluido)
+      con BD falsa y modelo simulado; cubre token inválido (503) y fallo de BD sin filtrar detalles.
+      `apps/mcp-server/src/http.ts` se separó en `app.ts` (`createHttpApp`) para poder probarlo.
+- [x] Web: `lib/tool-parts.test.ts` y `components/generative/tool-result.test.tsx` (Testing Library + jsdom) con
+      fixtures por tool (`src/test/tool-fixtures.ts`), incluidos datos que rompen el contrato.
+- [x] E2E (Playwright, `apps/web/e2e`): backend falso interceptado en el navegador con el mismo formato de stream
+      que `/api/chat` (LLM simulado); escritorio y móvil. `npm run test:e2e`.
+- [x] Evals (`apps/backend/evals`, `npm run evals -w backend`): 14 preguntas EN/ES con tool y argumentos esperados,
+      mismo prompt y modelo que producción; falla bajo 85 %. Manual: requiere `GROQ_API_KEY` y el MCP corriendo.
+      **Pendiente:** primera corrida real.
+- [x] CI (`.github/workflows/ci.yml`): lint + build + tests de todos los workspaces; integración con servicio
+      `postgres:16`; Playwright. En cada PR y push a `main`.
 
 ## Fase 6 — Seguridad y observabilidad
 

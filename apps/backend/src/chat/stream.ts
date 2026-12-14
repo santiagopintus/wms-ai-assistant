@@ -9,7 +9,7 @@ import {
 import { groq } from "../lib/groq.js";
 import { connectMcp, getMcpTools, McpUnavailableError } from "../lib/mcp.js";
 
-const SYSTEM_PROMPT = `You are a warehouse inventory copilot for a single admin user.
+export const SYSTEM_PROMPT = `You are a warehouse inventory copilot for a single admin user.
 You answer by calling the tools exposed by the warehouse MCP server — never
 guess or invent numbers:
 - get_stock: one product by SKU.
@@ -94,7 +94,10 @@ export function createChatHandler(deps: ChatDeps) {
   };
 }
 
+/** Groq model id; the evals (evals/run.ts) use the same one. */
+export const CHAT_MODEL_ID = "openai/gpt-oss-120b";
+
 export const chatStreamHandler = createChatHandler({
-  model: groq("openai/gpt-oss-120b"),
+  model: groq(CHAT_MODEL_ID),
   connect: () => connectMcp(),
 });

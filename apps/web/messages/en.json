@@ -30,7 +30,68 @@
         "lowStock": "Which items are low on stock?",
         "topSellers": "What are the top 5 best sellers?",
         "fullInventory": "Show me the full inventory",
-        "electronics": "Which electronics are low on stock?"
+        "electronics": "Which electronics are low on stock?",
+        "trend": "Show the stock trend for SKU-1001"
+      },
+      "tools": {
+        "loading": "Loading…",
+        "error": "This lookup failed.",
+        "invalid": "The data came back in an unexpected format, so it isn't shown.",
+        "details": "Details",
+        "retry": "Retry",
+        "title": {
+          "get_stock": "Stock",
+          "get_all_stock": "Inventory",
+          "get_top_selling_products": "Top sellers",
+          "get_low_stock_items": "Below reorder threshold",
+          "get_stock_history": "Stock trend"
+        },
+        "empty": {
+          "notFound": "No product found with SKU {sku}.",
+          "noLowStock": "Everything is above its reorder threshold.",
+          "noSales": "No sales in the last {days} days.",
+          "noItems": "No products found.",
+          "noHistory": "No history available for {sku}."
+        },
+        "stockCard": {
+          "onHand": "on hand",
+          "threshold": "Reorder at {threshold}",
+          "meterLabel": "{quantity} on hand; reorder threshold {threshold}",
+          "category": "Category",
+          "price": "Price",
+          "location": "Location",
+          "viewTrend": "View {days}-day trend"
+        },
+        "table": {
+          "count": "{count, plural, one {# product} other {# products}}",
+          "onHandOfThreshold": "On hand / threshold",
+          "trend": "Trend",
+          "viewTrend": "View stock trend for {sku}"
+        },
+        "topSellers": {
+          "subtitle": "Units sold · last {days} days",
+          "chartLabel": "Bar chart: top {count} products by units sold in the last {days} days",
+          "barLabel": "{name}: {units} units, {revenue}. Show stock trend.",
+          "product": "Product",
+          "units": "Units sold",
+          "revenue": "Revenue",
+          "hint": "Select a bar to see that product's stock trend."
+        },
+        "history": {
+          "subtitle": "last {days} days",
+          "estimated": "Estimated",
+          "estimatedHint": "Levels are reconstructed from sales; restocks aren't recorded.",
+          "chartLabel": "Line chart: estimated daily stock level for {sku} over {days} days",
+          "description": "Estimated level went from {from} to {to}; {sold} units sold in total.",
+          "current": "on hand now",
+          "soldTotal": "{sold, plural, one {# unit} other {# units}} sold",
+          "date": "Date",
+          "level": "Est. level",
+          "sold": "Sold"
+        },
+        "followUp": {
+          "history": "Show the stock trend for {sku} over the last {days} days"
+        }
       }
     },
     "appName": "WMS AI Assistant",

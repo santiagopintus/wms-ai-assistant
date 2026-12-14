@@ -30,7 +30,68 @@
         "lowStock": "¿Qué artículos tienen stock bajo?",
         "topSellers": "¿Cuáles son los 5 productos más vendidos?",
         "fullInventory": "Muéstrame todo el inventario",
-        "electronics": "¿Qué productos electrónicos tienen stock bajo?"
+        "electronics": "¿Qué productos electrónicos tienen stock bajo?",
+        "trend": "Muestra la tendencia de stock de SKU-1001"
+      },
+      "tools": {
+        "loading": "Cargando…",
+        "error": "Esta consulta falló.",
+        "invalid": "Los datos llegaron con un formato inesperado, así que no se muestran.",
+        "details": "Detalles",
+        "retry": "Reintentar",
+        "title": {
+          "get_stock": "Stock",
+          "get_all_stock": "Inventario",
+          "get_top_selling_products": "Más vendidos",
+          "get_low_stock_items": "Bajo el umbral de reposición",
+          "get_stock_history": "Tendencia de stock"
+        },
+        "empty": {
+          "notFound": "No hay ningún producto con el SKU {sku}.",
+          "noLowStock": "Todo está por encima de su umbral de reposición.",
+          "noSales": "No hubo ventas en los últimos {days} días.",
+          "noItems": "No se encontraron productos.",
+          "noHistory": "No hay historial disponible para {sku}."
+        },
+        "stockCard": {
+          "onHand": "en stock",
+          "threshold": "Reponer en {threshold}",
+          "meterLabel": "{quantity} en stock; umbral de reposición {threshold}",
+          "category": "Categoría",
+          "price": "Precio",
+          "location": "Ubicación",
+          "viewTrend": "Ver tendencia de {days} días"
+        },
+        "table": {
+          "count": "{count, plural, one {# producto} other {# productos}}",
+          "onHandOfThreshold": "En stock / umbral",
+          "trend": "Tendencia",
+          "viewTrend": "Ver tendencia de stock de {sku}"
+        },
+        "topSellers": {
+          "subtitle": "Unidades vendidas · últimos {days} días",
+          "chartLabel": "Gráfico de barras: los {count} productos más vendidos en unidades en los últimos {days} días",
+          "barLabel": "{name}: {units} unidades, {revenue}. Ver tendencia de stock.",
+          "product": "Producto",
+          "units": "Unidades vendidas",
+          "revenue": "Ingresos",
+          "hint": "Selecciona una barra para ver la tendencia de stock de ese producto."
+        },
+        "history": {
+          "subtitle": "últimos {days} días",
+          "estimated": "Estimado",
+          "estimatedHint": "Los niveles se reconstruyen a partir de las ventas; las reposiciones no se registran.",
+          "chartLabel": "Gráfico de línea: nivel de stock diario estimado de {sku} en {days} días",
+          "description": "El nivel estimado pasó de {from} a {to}; {sold} unidades vendidas en total.",
+          "current": "en stock ahora",
+          "soldTotal": "{sold, plural, one {# unidad vendida} other {# unidades vendidas}}",
+          "date": "Fecha",
+          "level": "Nivel est.",
+          "sold": "Vendidas"
+        },
+        "followUp": {
+          "history": "Muestra la tendencia de stock de {sku} en los últimos {days} días"
+        }
       }
     },
     "appName": "WMS AI Assistant",

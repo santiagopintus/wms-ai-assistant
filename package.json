@@ -14,7 +14,8 @@
     "build": "npm run build -w wms-contracts && npm run build -w web && npm run build -w backend && npm run build -w mcp-server",
     "lint": "npm run lint -w web",
     "dev:mcp": "npm run dev -w mcp-server",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "test:e2e": "npm run test:e2e -w web"
   },
   "devDependencies": {
     "concurrently": "^9"
