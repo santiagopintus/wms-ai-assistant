@@ -1,113 +1,119 @@
-import "dotenv/config";
 import express from "express";
 import request from "supertest";
-import { db } from "../lib/db.js";
-import { chatStreamHandler } from "./stream.js";
+import { z } from "zod";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { experimental_createMCPClient as createMCPClient } from "@ai-sdk/mcp";
+import { MockLanguageModelV2, simulateReadableStream } from "ai/test";
+import { McpUnavailableError } from "../lib/mcp.js";
+import { createChatHandler } from "./stream.js";
 
-// Integration test: exercises the real /api/chat route against the real
-// Groq API (and, transitively, the real database via tool calls) rather
-// than mocking either — this is what actually proves the AI <-> tool-calling
-// wiring works end to end, separate from the pure-function DB tool tests in
-// ../tools/tools.test.ts. Requires GROQ_API_KEY + SUPABASE_DB_* in .env.
+// Deterministic end-to-end test of the chat route: an in-memory MCP server
+// (same tool name/shape as apps/mcp-server) <-> real MCP client <-> streamText
+// with a scripted model. No network, database, or Groq key needed.
 
-jest.setTimeout(30000);
+const PRODUCT = { sku: "SKU-1001", name: "Hammer", quantityOnHand: 4, reorderThreshold: 10 };
 
-const app = express();
-app.use(express.json());
-app.post("/api/chat", chatStreamHandler);
-
-afterAll(async () => {
-  await db.end();
-});
-
-function userMessage(text: string) {
-  return {
-    messages: [
-      {
-        id: "1",
-        role: "user",
-        parts: [{ type: "text", text }],
-      },
-    ],
-  };
+async function fakeMcpClient() {
+  const server = new McpServer({ name: "fake-wms", version: "0.0.0" });
+  server.registerTool(
+    "get_stock",
+    {
+      description: "Look up stock for a SKU",
+      inputSchema: { sku: z.string() },
+      outputSchema: { found: z.boolean(), product: z.object({ sku: z.string(), name: z.string(), quantityOnHand: z.number(), reorderThreshold: z.number() }) },
+    },
+    async () => ({
+      content: [{ type: "text" as const, text: "Hammer (SKU-1001): 4 on hand." }],
+      structuredContent: { found: true, product: PRODUCT },
+    }),
+  );
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await server.connect(a);
+  return createMCPClient({ transport: b as never });
 }
 
-describe("POST /api/chat (Groq integration)", () => {
-  it("streams a real response for a plain greeting (no tool call needed)", async () => {
-    const res = await request(app)
+const usage = { inputTokens: 1, outputTokens: 1, totalTokens: 2 };
+
+function scriptedModel() {
+  let step = 0;
+  return new MockLanguageModelV2({
+    doStream: async () => {
+      step++;
+      const chunks =
+        step === 1
+          ? [
+              { type: "stream-start", warnings: [] },
+              { type: "tool-call", toolCallId: "c1", toolName: "get_stock", input: JSON.stringify({ sku: "SKU-1001" }) },
+              { type: "finish", finishReason: "tool-calls", usage },
+            ]
+          : [
+              { type: "stream-start", warnings: [] },
+              { type: "text-start", id: "t" },
+              { type: "text-delta", id: "t", delta: "Hammer is low." },
+              { type: "text-end", id: "t" },
+              { type: "finish", finishReason: "stop", usage },
+            ];
+      return { stream: simulateReadableStream({ chunks: chunks as never[] }) };
+    },
+  });
+}
+
+const body = { messages: [{ id: "1", role: "user", parts: [{ type: "text", text: "stock for SKU-1001?" }] }] };
+
+function appWith(handler: ReturnType<typeof createChatHandler>) {
+  const app = express();
+  app.use(express.json());
+  app.post("/api/chat", handler);
+  return app;
+}
+
+describe("POST /api/chat (MCP client)", () => {
+  it("calls the MCP tool, streams structuredContent to the UI, and gives the model only the summary", async () => {
+    const model = scriptedModel();
+    const client = await fakeMcpClient();
+    const closeSpy = jest.spyOn(client, "close");
+    const res = await request(appWith(createChatHandler({ model, connect: async () => client })))
       .post("/api/chat")
-      .send(userMessage("Say hello in exactly one short sentence."))
+      .send(body)
       .expect(200);
 
-    expect(res.headers["content-type"]).toMatch(/text\/event-stream/);
-    expect(res.text).toContain('"type":"start"');
-    expect(res.text).toContain('"type":"finish"');
-    expect(res.text).not.toContain('"type":"error"');
+    expect(res.text).toContain('"toolName":"get_stock"');
+    expect(res.text).toContain('"type":"tool-output-available"');
+    expect(res.text).toContain('"structuredContent"'); // full data reaches the UI
+    expect(res.text).toContain("Hammer is low.");
+
+    // 2nd model call = prompt containing the tool result: summary text, no JSON payload.
+    const prompt = JSON.stringify(model.doStreamCalls[1].prompt);
+    expect(prompt).toContain("Hammer (SKU-1001): 4 on hand.");
+    expect(prompt).not.toContain("reorderThreshold");
+    await new Promise((r) => setTimeout(r, 20));
+    expect(closeSpy).toHaveBeenCalled();
   });
 
-  it("calls the getStock tool and returns real inventory data for a SKU question", async () => {
-    const { rows } = await db.query<{ sku: string; name: string }>(
-      "SELECT sku, name FROM products LIMIT 1",
-    );
-    const { sku } = rows[0];
-
-    const res = await request(app)
+  it("returns 503 mcp_unavailable when the MCP server cannot be reached", async () => {
+    const model = scriptedModel();
+    const res = await request(
+      appWith(createChatHandler({ model, connect: async () => { throw new McpUnavailableError("down"); } })),
+    )
       .post("/api/chat")
-      .send(userMessage(`What is the current stock quantity for SKU ${sku}? Use the tool.`))
-      .expect(200);
-
-    expect(res.text).toContain('"toolName":"getStock"');
-    expect(res.text).toContain(`"sku":"${sku}"`);
-    expect(res.text).toContain('"type":"tool-output-available"');
-    expect(res.text).toContain('"type":"finish"');
-    expect(res.text).not.toContain('"type":"error"');
+      .send(body)
+      .expect(503);
+    expect(res.body.error).toBe("mcp_unavailable");
+    expect(model.doStreamCalls).toHaveLength(0);
   });
 
-  it("calls the getLowStockItems tool for a restock question", async () => {
-    const res = await request(app)
+  it("reports a model failure as a stream error without leaking details", async () => {
+    const model = new MockLanguageModelV2({
+      doStream: async () => { throw new Error("groq exploded: secret-detail"); },
+    });
+    const client = await fakeMcpClient();
+    const res = await request(appWith(createChatHandler({ model, connect: async () => client })))
       .post("/api/chat")
-      .send(
-        userMessage(
-          "Which products are at or below their reorder threshold? Use the tool.",
-        ),
-      )
+      .send(body)
       .expect(200);
-
-    expect(res.text).toContain('"toolName":"getLowStockItems"');
-    expect(res.text).toContain('"type":"tool-output-available"');
-    expect(res.text).toContain('"type":"finish"');
-    expect(res.text).not.toContain('"type":"error"');
-  });
-
-  it("calls the getAllStock tool for a full-inventory / 'what do we have the most of' question", async () => {
-    const res = await request(app)
-      .post("/api/chat")
-      .send(userMessage("What item do we have the most of in stock? Use the tool."))
-      .expect(200);
-
-    expect(res.text).toContain('"toolName":"getAllStock"');
-    expect(res.text).toContain('"type":"tool-output-available"');
-    expect(res.text).toContain('"type":"finish"');
-    expect(res.text).not.toContain('"type":"error"');
-  });
-
-  it("answers a price question by name using a tool result that includes price", async () => {
-    const { rows } = await db.query<{ name: string }>(
-      "SELECT name FROM products LIMIT 1",
-    );
-    const { name } = rows[0];
-
-    const res = await request(app)
-      .post("/api/chat")
-      .send(userMessage(`How much does the ${name} cost? Use a tool to check.`))
-      .expect(200);
-
-    // Could be answered via getStock (if the model already knows the SKU) or
-    // getAllStock (scanning by name) — either way price must be in the data.
-    expect(res.text).toMatch(/"toolName":"(getStock|getAllStock)"/);
-    expect(res.text).toContain('"price"');
-    expect(res.text).toContain('"type":"tool-output-available"');
-    expect(res.text).toContain('"type":"finish"');
-    expect(res.text).not.toContain('"type":"error"');
+    expect(res.text).toContain('"type":"error"');
+    expect(res.text).toContain("assistant failed to respond");
+    expect(res.text).not.toContain("secret-detail");
   });
 });

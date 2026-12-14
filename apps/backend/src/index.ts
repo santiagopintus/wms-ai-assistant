@@ -1,9 +1,6 @@
 import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
-import * as trpcExpress from '@trpc/server/adapters/express';
-import { appRouter } from './trpc/router.js';
-import { createContext } from './trpc/context.js';
 import { chatStreamHandler } from './chat/stream.js';
 import { dataRouter } from './routes/data.js';
 
@@ -15,14 +12,6 @@ app.use(
   })
 );
 app.use(express.json());
-
-app.use(
-  '/trpc',
-  trpcExpress.createExpressMiddleware({
-    router: appRouter,
-    createContext,
-  })
-);
 
 app.post('/api/chat', chatStreamHandler);
 app.use('/api', dataRouter);

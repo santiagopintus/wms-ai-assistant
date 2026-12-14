@@ -39,8 +39,8 @@ herramientas tipadas y de solo lectura; el MCP solo tiene un rol de BD sin permi
 | Fase | Descripción | Estado |
 | --- | --- | --- |
 | 1 | Servidor MCP (`apps/mcp-server`) | ✅ Hecha (rama `claude/mcp-server`) |
-| 2 | Contratos compartidos | ⬜ |
-| 3 | Backend como cliente MCP | ⬜ |
+| 2 | Contratos compartidos | ✅ |
+| 3 | Backend como cliente MCP | ✅ |
 | 4 | UI generativa | ⬜ |
 | 5 | Calidad y pruebas | ⬜ |
 | 6 | Seguridad y observabilidad | ⬜ |
@@ -60,32 +60,32 @@ herramientas tipadas y de solo lectura; el MCP solo tiene un rol de BD sin permi
       Supabase, correr `npm run seed -w backend`, y verificar las 5 tools con
       `npm run inspect -w mcp-server` contra datos reales.
 
-## Fase 2 — Contratos compartidos (`packages/wms-contracts`)
+## Fase 2 — Contratos compartidos (`packages/wms-contracts`) ✅
 
 Objetivo: una sola fuente de verdad para las formas de salida.
 
-- [ ] Crear workspace `packages/wms-contracts` (agregar `packages/*` a `workspaces`).
-- [ ] Mover `apps/mcp-server/src/schemas.ts` ahí; exportar schemas **y** tipos inferidos.
-- [ ] Exportar el mapa `toolName → schema` (lo usa la UI para elegir componente y validar).
-- [ ] `mcp-server` y `web` importan del paquete; build en orden correcto (contracts primero).
-- [ ] Test: cada schema acepta un fixture válido y rechaza uno inválido.
+- [x] Crear workspace `packages/wms-contracts` (agregar `packages/*` a `workspaces`).
+- [x] Mover `apps/mcp-server/src/schemas.ts` ahí; exportar schemas **y** tipos inferidos.
+- [x] Exportar el mapa `toolName → schema` (lo usa la UI para elegir componente y validar).
+- [x] `mcp-server` importa del paquete y `web` lo declara como dependencia (se usa en Fase 4); build en orden correcto (contracts primero, vía `pre*` scripts y `npm run build`).
+- [x] Test: cada schema acepta un fixture válido y rechaza uno inválido.
 
 **Aceptación:** cambiar un campo en el schema rompe el tipado tanto del servidor como de la UI.
 
-## Fase 3 — Backend como cliente MCP (`apps/backend`)
+## Fase 3 — Backend como cliente MCP (`apps/backend`) ✅
 
-- [ ] Verificar en `node_modules` el API de MCP de la versión instalada de `ai` v5 (nombre del import,
-      transporte HTTP) antes de escribir código.
-- [ ] Crear `lib/mcp.ts`: cliente MCP por HTTP (`MCP_SERVER_URL`, `MCP_AUTH_TOKEN`), con reintento y timeout.
-- [ ] En `chat/stream.ts`, reemplazar `import { tools }` por `await mcpClient.tools()`; cerrar el cliente en
+- [x] Verificado: `ai@5` NO incluye cliente MCP; se usa `@ai-sdk/mcp@0.0.50` (dist-tag `ai-v5`),
+      `experimental_createMCPClient` con transporte `{ type: 'http' }`.
+- [x] Crear `lib/mcp.ts`: cliente MCP por HTTP (`MCP_SERVER_URL`, `MCP_AUTH_TOKEN`), con reintento y timeout.
+- [x] En `chat/stream.ts`, reemplazar `import { tools }` por `await mcpClient.tools()`; cerrar el cliente en
       `onFinish`/`onError` (o reutilizar conexión con healthcheck).
-- [ ] Hacer que el modelo reciba el resumen de texto y la UI el `structuredContent` completo (evitar gastar
+- [x] Hacer que el modelo reciba el resumen de texto y la UI el `structuredContent` completo (evitar gastar
       tokens en tablas grandes).
-- [ ] Distinguir errores: "MCP caído" vs "modelo falló" vs "herramienta devolvió error".
-- [ ] Eliminar `apps/backend/src/tools/`, `lib/db.ts` si deja de usarse, y el scaffold tRPC (decidir si
-      `routes/data.ts` se conserva para las tablas de datos de la UI).
-- [ ] Actualizar el prompt de sistema para describir las herramientas MCP y el uso de componentes.
-- [ ] Ajustar tests de `chat/stream.test.ts` (cliente MCP simulado con `InMemoryTransport`).
+- [x] Distinguir errores: "MCP caído" vs "modelo falló" vs "herramienta devolvió error".
+- [x] Eliminados `apps/backend/src/tools/` y el scaffold tRPC. Se conservan `lib/db.ts` y `routes/data.ts`
+      (alimentan las tablas de datos de la UI y el seed).
+- [x] Actualizar el prompt de sistema para describir las herramientas MCP y el uso de componentes.
+- [x] Ajustar tests de `chat/stream.test.ts` (servidor MCP en memoria + modelo simulado; sin red ni Groq).
 
 **Aceptación:** el chat existente funciona igual, pero el backend ya no contiene definiciones de tools.
 
