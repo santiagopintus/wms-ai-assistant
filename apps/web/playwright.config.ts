@@ -17,14 +17,16 @@ export default defineConfig({
     trace: 'off',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1400, height: 900 } } },
+    {
+      name: 'desktop',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1400, height: 900 } },
+    },
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
   ],
   webServer: {
-    // CI tests the production build; locally the dev server is faster to start.
-    command: process.env.CI
-      ? `npx next build && npx next start -p ${PORT}`
-      : `npx next dev -p ${PORT}`,
+    // Always the production build: under `next dev`, mobile-emulated clicks
+    // intermittently hang after a few tests.
+    command: `npx next build && npx next start -p ${PORT}`,
     url: `http://localhost:${PORT}/en`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,

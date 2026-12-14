@@ -90,7 +90,9 @@ export function chatStream(scenario: Scenario, callId = 'call-1') {
   ]);
 }
 
-function lastUserText(body: { messages?: { role: string; parts: { type: string; text?: string }[] }[] }) {
+function lastUserText(body: {
+  messages?: { role: string; parts: { type: string; text?: string }[] }[];
+}) {
   const last = [...(body.messages ?? [])].reverse().find((m) => m.role === 'user');
   return last?.parts.map((p) => p.text ?? '').join('') ?? '';
 }

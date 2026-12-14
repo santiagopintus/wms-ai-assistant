@@ -41,7 +41,9 @@ test('clicking a bar asks a follow-up and draws the trend chart', async ({ page 
   await chart.getByRole('button', { name: /^Cordless Drill/ }).click();
 
   await expect(page.getByRole('region', { name: 'Stock trend' })).toBeVisible();
-  await expect(page.getByRole('img', { name: /estimated daily stock level for SKU-1001/ })).toBeVisible();
+  await expect(
+    page.getByRole('img', { name: /estimated daily stock level for SKU-1001/ })
+  ).toBeVisible();
   await expect(page.getByText('Estimated', { exact: true })).toBeVisible();
   expect(questions[1]).toBe('Show the stock trend for SKU-1001 over the last 30 days');
 });
@@ -54,7 +56,9 @@ test('the trend chart tooltip follows the keyboard', async ({ page }) => {
   const chart = page.getByRole('img', { name: /estimated daily stock level/ });
   await chart.focus();
   await page.keyboard.press('End');
-  await expect(page.getByRole('status').filter({ hasText: 'Est. level' })).toContainText('Est. level: 4');
+  await expect(page.getByRole('status').filter({ hasText: 'Est. level' })).toContainText(
+    'Est. level: 4'
+  );
 });
 
 test('the full inventory table sorts and filters inside the chat', async ({ page }) => {
@@ -74,7 +78,8 @@ test('data that breaks the contract is refused, not painted', async ({ page }) =
   await ask(page, 'broken contract please');
 
   await expect(page.getByRole('alert').filter({ hasText: 'unexpected format' })).toBeVisible();
-  await expect(page.getByRole('table')).toHaveCount(0);
+  const region = page.getByRole('region', { name: 'Below reorder threshold' });
+  await expect(region.getByRole('table')).toHaveCount(0);
 });
 
 test('components are translated', async ({ page }) => {

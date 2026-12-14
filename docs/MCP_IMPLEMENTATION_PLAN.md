@@ -148,7 +148,8 @@ gráfico; ninguno depende de que el modelo transcriba los datos.
 - [x] Web: `lib/tool-parts.test.ts` y `components/generative/tool-result.test.tsx` (Testing Library + jsdom) con
       fixtures por tool (`src/test/tool-fixtures.ts`), incluidos datos que rompen el contrato.
 - [x] E2E (Playwright, `apps/web/e2e`): backend falso interceptado en el navegador con el mismo formato de stream
-      que `/api/chat` (LLM simulado); escritorio y móvil. `npm run test:e2e`.
+      que `/api/chat` (LLM simulado); escritorio y móvil, contra el build de producción (con `next dev` los
+      clics en móvil se colgaban de forma intermitente). `npm run test:e2e`.
 - [x] Evals (`apps/backend/evals`, `npm run evals -w backend`): 14 preguntas EN/ES con tool y argumentos esperados,
       mismo prompt y modelo que producción; falla bajo 85 %. Manual: requiere `GROQ_API_KEY` y el MCP corriendo.
       **Pendiente:** primera corrida real.
