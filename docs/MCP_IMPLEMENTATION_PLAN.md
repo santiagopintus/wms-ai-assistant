@@ -3,6 +3,14 @@
 > **Documento temporal.** Es la hoja de ruta de la migración. El **último paso (Fase 8)** es eliminarlo o
 > reemplazarlo por la documentación permanente de cómo funciona el MCP. Marcar cada casilla al terminar.
 
+## Rama de trabajo
+
+**Todo el plan se implementa en la rama `claude/mcp-server`.** Cada fase se commitea y se sube ahí; `main` no
+recibe nada de esta migración hasta que **todas** las fases (1–8) estén completas, CI esté en verde en
+`claude/mcp-server` y el checklist de la sección 10 esté cumplido. Recién entonces se abre **un único PR**
+`claude/mcp-server` → `main`. Si se trabaja desde otra rama (p. ej. una sesión con su propia rama), esa rama debe
+partir de `claude/mcp-server` y volver a ella por fast-forward, nunca a `main`.
+
 ## 0. Objetivo y criterios de éxito
 
 Convertir el copiloto de bodega en un producto full-stack de IA con:
@@ -13,7 +21,7 @@ Convertir el copiloto de bodega en un producto full-stack de IA con:
    (tarjeta, tabla, gráfico D3) en tiempo real, no solo como texto.
 4. Despliegue en producción con autenticación, observabilidad y pruebas automatizadas.
 
-**Listo para producción significa:** todas las fases completas, el checklist de la sección 10 en verde, CI
+**Listo para producción significa:** todas las fases completas en `claude/mcp-server`, el checklist de la sección 10 en verde, CI
 verde, y el mismo servidor MCP utilizable desde Claude Desktop.
 
 ## 1. Arquitectura objetivo
@@ -38,7 +46,7 @@ herramientas tipadas y de solo lectura; el MCP solo tiene un rol de BD sin permi
 
 | Fase | Descripción | Estado |
 | --- | --- | --- |
-| 1 | Servidor MCP (`apps/mcp-server`) | ✅ Hecha (rama `claude/mcp-server`) |
+| 1 | Servidor MCP (`apps/mcp-server`) | ✅ |
 | 2 | Contratos compartidos | ✅ |
 | 3 | Backend como cliente MCP | ✅ |
 | 4 | UI generativa | ✅ (stretch de escritura pendiente) |

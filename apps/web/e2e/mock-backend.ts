@@ -99,6 +99,9 @@ function lastUserText(body: { messages?: { role: string; parts: { type: string; 
 export async function mockBackend(page: Page) {
   const questions: string[] = [];
 
+  // Keep runs hermetic: no analytics or other third-party calls.
+  await page.route(/^https?:\/\/(?!localhost|backend\.e2e\.test)/, (route) => route.abort());
+
   await page.route(`${E2E_BACKEND_URL}/**`, async (route: Route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
