@@ -6,6 +6,7 @@ import { MockLanguageModelV2, simulateReadableStream } from "ai/test";
 // Test-only import of the real MCP server (tests are excluded from the build).
 import { createHttpApp } from "../../../mcp-server/src/app.js";
 import type { Queryable } from "../../../mcp-server/src/lib/db.js";
+import { memoryLogger, type Logger } from "../../../mcp-server/src/lib/log.js";
 import { connectMcp, getMcpTools, type McpConfig } from "../lib/mcp.js";
 import { createChatHandler } from "./stream.js";
 
@@ -28,8 +29,8 @@ function fakeDb(fail = false): Queryable {
 
 let servers: Server[] = [];
 
-async function startMcp(db: Queryable): Promise<string> {
-  const server = createHttpApp({ db, token: TOKEN }).listen(0);
+async function startMcp(db: Queryable, log?: Logger): Promise<string> {
+  const server = createHttpApp({ db, token: TOKEN, log }).listen(0);
   servers.push(server);
   await new Promise((resolve) => server.once("listening", resolve));
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`;
@@ -158,5 +159,22 @@ describe("backend MCP client <-> apps/mcp-server over HTTP", () => {
     expect(res.text).not.toContain("db.internal");
     expect(JSON.stringify(model.doStreamCalls[1].prompt)).toContain("database query did not complete");
     expect(res.text).toContain("Restock the hard hats.");
+  });
+
+  it("forwards the backend request id so both services' logs can be joined", async () => {
+    const { log, entries } = memoryLogger();
+    const url = await startMcp(fakeDb(), log);
+    const model = scriptedModel();
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => {
+      req.id = "turn-7";
+      next();
+    });
+    app.post("/api/chat", createChatHandler({ model, connect: (o) => connectMcp(config(url), o) }));
+    await request(app).post("/api/chat").send(body).expect(200);
+    expect(entries).toContainEqual(
+      expect.objectContaining({ msg: "tool call", tool: "get_low_stock_items", requestId: "turn-7" }),
+    );
   });
 });

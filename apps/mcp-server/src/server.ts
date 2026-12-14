@@ -1,6 +1,7 @@
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Queryable } from "./lib/db.js";
+import { errorFields, logger as rootLogger, type Logger } from "./lib/log.js";
 import * as q from "./queries.js";
 import {
   allStockResult,
@@ -27,12 +28,16 @@ function result<T extends Record<string, unknown>>(structuredContent: T, summary
  * error is logged server-side. (Input validation errors are produced by the
  * SDK before the handler runs and stay descriptive, so the model can retry.)
  */
-function guarded<A extends unknown[], R>(tool: string, handler: (...args: A) => Promise<R>) {
+function guarded<A extends unknown[], R>(log: Logger, tool: string, handler: (...args: A) => Promise<R>) {
   return async (...args: A) => {
+    const start = performance.now();
+    const durationMs = () => Math.round(performance.now() - start);
     try {
-      return await handler(...args);
+      const out = await handler(...args);
+      log.info("tool call", { tool, durationMs: durationMs() });
+      return out;
     } catch (error) {
-      console.error(`[wms-mcp] ${tool} failed:`, error);
+      log.error("tool call failed", { tool, durationMs: durationMs(), ...errorFields(error) });
       return {
         content: [{ type: "text" as const, text: `${tool} failed: the warehouse database query did not complete.` }],
         isError: true,
@@ -41,7 +46,12 @@ function guarded<A extends unknown[], R>(tool: string, handler: (...args: A) => 
   };
 }
 
-export function createServer(db: Queryable): McpServer {
+export interface ServerOptions {
+  /** Request-scoped logger (HTTP) or the process logger (stdio). */
+  log?: Logger;
+}
+
+export function createServer(db: Queryable, { log = rootLogger }: ServerOptions = {}): McpServer {
   const server = new McpServer({ name: "wms-mcp", version: "0.1.0" });
 
   server.registerTool(
@@ -54,7 +64,7 @@ export function createServer(db: Queryable): McpServer {
       outputSchema: stockResult.shape,
       annotations: READ_ONLY,
     },
-    guarded("get_stock", async ({ sku }) => {
+    guarded(log, "get_stock", async ({ sku }) => {
       const product = await q.getStock(db, sku);
       return result(
         { found: product !== null, sku, product },
@@ -80,7 +90,7 @@ export function createServer(db: Queryable): McpServer {
       outputSchema: allStockResult.shape,
       annotations: READ_ONLY,
     },
-    guarded("get_all_stock", async ({ sortBy }) => {
+    guarded(log, "get_all_stock", async ({ sortBy }) => {
       const items = await q.getAllStock(db, sortBy ?? "quantity");
       return result({ items }, `${items.length} products in inventory.`);
     }),
@@ -98,7 +108,7 @@ export function createServer(db: Queryable): McpServer {
       outputSchema: topSellersResult.shape,
       annotations: READ_ONLY,
     },
-    guarded("get_top_selling_products", async ({ n, periodDays }) => {
+    guarded(log, "get_top_selling_products", async ({ n, periodDays }) => {
       const items = await q.getTopSellingProducts(db, n, periodDays);
       return result(
         { periodDays, items },
@@ -128,7 +138,7 @@ export function createServer(db: Queryable): McpServer {
       outputSchema: lowStockResult.shape,
       annotations: READ_ONLY,
     },
-    guarded("get_low_stock_items", async ({ thresholdOverride }) => {
+    guarded(log, "get_low_stock_items", async ({ thresholdOverride }) => {
       const items = await q.getLowStockItems(db, thresholdOverride ?? undefined);
       return result(
         { items },
@@ -154,7 +164,7 @@ export function createServer(db: Queryable): McpServer {
       outputSchema: stockHistoryResult.shape,
       annotations: READ_ONLY,
     },
-    guarded("get_stock_history", async ({ sku, days }) => {
+    guarded(log, "get_stock_history", async ({ sku, days }) => {
       const history = await q.getStockHistory(db, sku, days);
       if (!history) {
         return result(

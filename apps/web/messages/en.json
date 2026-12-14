@@ -22,6 +22,8 @@
       "inputPlaceholder": "Ask the copilot...",
       "thinking": "Thinking...",
       "error": "Something went wrong. Please try again.",
+      "errorRateLimited": "You're sending messages too fast. Wait a minute and try again.",
+      "errorUnavailable": "The warehouse data service is unavailable. Please try again shortly.",
       "send": "Send message",
       "copy": "Copy answer",
       "copied": "Copied",

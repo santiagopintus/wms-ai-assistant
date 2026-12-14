@@ -51,7 +51,7 @@ herramientas tipadas y de solo lectura; el MCP solo tiene un rol de BD sin permi
 | 3 | Backend como cliente MCP | ✅ |
 | 4 | UI generativa | ✅ (stretch de escritura pendiente) |
 | 5 | Calidad y pruebas | ✅ (evals: falta la primera corrida con Groq) |
-| 6 | Seguridad y observabilidad | ⬜ |
+| 6 | Seguridad y observabilidad | ✅ (alertas de uptime: se configuran al desplegar, Fase 7) |
 | 7 | Despliegue a producción | ⬜ |
 | 8 | Cierre: documentación del MCP y borrado de este plan | ⬜ |
 
@@ -156,22 +156,32 @@ gráfico; ninguno depende de que el modelo transcriba los datos.
 - [x] CI (`.github/workflows/ci.yml`): lint + build + tests de todos los workspaces; integración con servicio
       `postgres:16`; Playwright. En cada PR y push a `main`.
 
-## Fase 6 — Seguridad y observabilidad
+## Fase 6 — Seguridad y observabilidad ✅
 
-- [ ] Secretos solo en el servidor: `GROQ_API_KEY`, `MCP_AUTH_TOKEN`, credenciales de BD. Nada con
-      prefijo `NEXT_PUBLIC_` salvo la URL pública del backend.
-- [ ] Rotación documentada de `MCP_AUTH_TOKEN` y de la contraseña del rol `wms_mcp_ro`.
-- [ ] CORS del backend restringido al dominio de producción; `MCP_ALLOWED_ORIGINS` vacío (el MCP no se
-      consume desde navegador).
-- [ ] Rate limiting y límite de tamaño en `/api/chat`; tope de pasos del agente (`stepCountIs`).
-- [ ] Protección contra prompt injection: los datos devueltos por tools se tratan como datos; las tools son
-      de solo lectura; sin tools que ejecuten texto del modelo como SQL.
-- [ ] Logs estructurados con id de petición: tool llamada, duración, error (sin datos sensibles).
-- [ ] Endpoints `/health` en backend y MCP; alertas de uptime.
-- [ ] Revisar dependencias (`npm audit`) y fijar versiones del SDK MCP y del AI SDK.
+Detalle permanente en [`docs/SECURITY.md`](SECURITY.md).
+
+- [x] Secretos solo en el servidor: `GROQ_API_KEY`, `MCP_AUTH_TOKEN`, credenciales de BD. Nada con
+      prefijo `NEXT_PUBLIC_` salvo URLs públicas (`BACKEND_URL`, `BASE_URL`); CI falla si aparece otro.
+- [x] Rotación documentada de `MCP_AUTH_TOKEN`, de la contraseña del rol `wms_mcp_ro` y de `GROQ_API_KEY`.
+- [x] CORS del backend restringido a `CORS_ORIGIN` (lista separada por comas; obligatorio con
+      `NODE_ENV=production`); `MCP_ALLOWED_ORIGINS` vacío en producción.
+- [x] Rate limiting por IP en `/api/chat` (10/min y 200/día) y en `/api/*` (120/min) con `express-rate-limit`,
+      `TRUST_PROXY` para IP real detrás de proxy; cuerpo ≤ 1 MB y ≤ 50 mensajes; tope de pasos `stepCountIs(5)`.
+      La UI muestra mensajes localizados para 429 y 503 (`lib/chat-error.ts`). `createApp` en `src/app.ts`.
+- [x] Prompt injection: el prompt de sistema declara los resultados de tools como datos; tools de solo lectura,
+      rol sin escritura, sin SQL libre, Markdown sin HTML crudo.
+- [x] Logs JSON estructurados en ambos servicios (`lib/log.ts`): petición, tool, duración, error, tokens por turno;
+      `X-Request-Id` se genera en el backend y se reenvía al MCP. Sin texto de mensajes, argumentos ni secretos.
+- [x] `/health` (vida) y `/health/ready` (backend → MCP → BD) en ambos servicios.
+- [ ] Alertas de uptime sobre `GET <backend>/health/ready`: documentadas; se crean al desplegar (Fase 7).
+- [x] `npm audit`: corregidos body-parser, qs, cross-spawn, source-map-js y Next 16.2.7 → 16.5.1 (críticos).
+      Aceptados y documentados: `zod` 3 (requiere zod 4) y `@fastify/busboy` (requiere `ai` 6).
+      Versiones exactas fijadas: `@modelcontextprotocol/sdk` 1.32.2, `ai` 5.0.245, `@ai-sdk/mcp` 0.0.50,
+      `@ai-sdk/groq` 2.0.49, `@ai-sdk/react` 2.0.248.
 
 ## Fase 7 — Despliegue a producción
 
+- [ ] Crear el monitor de uptime (ver `docs/SECURITY.md`, "Health checks and alerts").
 - [ ] Servicios: `web` (Vercel o similar), `backend` y `mcp-server` (Railway/Fly/Render), BD en Supabase.
 - [ ] Variables de entorno por servicio (ver tabla abajo), cargadas en el proveedor, no en el repo.
 - [ ] Aplicar `schema.sql`, `readonly-role.sql` y seed en la BD de producción (o datos demo claramente marcados).
@@ -185,8 +195,8 @@ gráfico; ninguno depende de que el modelo transcriba los datos.
 | Servicio | Variables |
 | --- | --- |
 | web | `NEXT_PUBLIC_BACKEND_URL` |
-| backend | `GROQ_API_KEY`, `MCP_SERVER_URL`, `MCP_AUTH_TOKEN`, `CORS_ORIGIN`, `PORT` |
-| mcp-server | `SUPABASE_DB_*` (rol `wms_mcp_ro`), `MCP_AUTH_TOKEN`, `MCP_PORT`, `MCP_ALLOWED_ORIGINS` |
+| backend | `GROQ_API_KEY`, `MCP_SERVER_URL`, `MCP_AUTH_TOKEN`, `CORS_ORIGIN`, `PORT`, `NODE_ENV=production`, `TRUST_PROXY`, `SUPABASE_DB_*` (rutas `/api/*`) |
+| mcp-server | `SUPABASE_DB_*` (rol `wms_mcp_ro`), `MCP_AUTH_TOKEN`, `MCP_PORT`, `MCP_ALLOWED_ORIGINS`, `TRUST_PROXY` |
 
 ## Fase 8 — Cierre (último paso)
 

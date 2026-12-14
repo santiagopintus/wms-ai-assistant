@@ -13,9 +13,16 @@ import { SlowServerNotice } from '@/components/slow-server-notice';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
+import { chatErrorKind } from '@/lib/chat-error';
 import { hasVisibleContent, isToolPart, messageText, renderableToolParts } from '@/lib/tool-parts';
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL ?? 'http://localhost:4000';
+
+const ERROR_MESSAGE = {
+  generic: 'error',
+  rateLimited: 'errorRateLimited',
+  unavailable: 'errorUnavailable',
+} as const;
 
 const SUGGESTIONS = ['lowStock', 'topSellers', 'trend', 'fullInventory'] as const;
 
@@ -227,7 +234,7 @@ export function CopilotSidebar({ isVisible }: { isVisible: boolean }) {
                   role="alert"
                   className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
                 >
-                  {t('error')}
+                  {t(ERROR_MESSAGE[chatErrorKind(error)])}
                   <Button variant="outline" size="xs" onClick={() => regenerate()}>
                     <RotateCcw />
                     {t('retry')}

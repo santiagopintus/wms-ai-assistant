@@ -1,5 +1,6 @@
 import type { ToolSet } from "ai";
 import { experimental_createMCPClient as createMCPClient, type experimental_MCPClient as MCPClient } from "@ai-sdk/mcp";
+import { errorFields, logger as rootLogger, type Logger } from "./log.js";
 
 /** The MCP server could not be reached (down, cold start, bad URL, auth). */
 export class McpUnavailableError extends Error {
@@ -43,7 +44,14 @@ function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout: () => void):
  * failure. Throws McpUnavailableError so callers can tell "MCP is down" apart
  * from model or tool errors.
  */
-export async function connectMcp(config: McpConfig = mcpConfigFromEnv()): Promise<MCPClient> {
+export async function connectMcp(
+  config: McpConfig = mcpConfigFromEnv(),
+  { requestId }: { requestId?: string } = {},
+): Promise<MCPClient> {
+  const headers: Record<string, string> = {};
+  if (config.token) headers.Authorization = `Bearer ${config.token}`;
+  // Lets the MCP server's logs be joined with ours for one chat turn.
+  if (requestId) headers["X-Request-Id"] = requestId;
   let lastError: unknown;
   for (let attempt = 1; attempt <= config.attempts; attempt++) {
     // Close a client that finishes connecting after we have already timed out.
@@ -53,7 +61,7 @@ export async function connectMcp(config: McpConfig = mcpConfigFromEnv()): Promis
       transport: {
         type: "http",
         url: config.url,
-        headers: config.token ? { Authorization: `Bearer ${config.token}` } : undefined,
+        headers,
         redirect: "error",
       },
     });
@@ -75,11 +83,30 @@ export async function connectMcp(config: McpConfig = mcpConfigFromEnv()): Promis
  * text summary each tool returns; the full `structuredContent` stays in the
  * tool result that is streamed to the UI, so large tables don't cost tokens.
  */
-export async function getMcpTools(client: MCPClient): Promise<ToolSet> {
+export async function getMcpTools(client: MCPClient, log: Logger = rootLogger): Promise<ToolSet> {
   // @ai-sdk/mcp pins its own provider-utils copy, so its Tool type is nominally
   // different from the one `ai` expects; the runtime shape is identical.
   const tools = (await client.tools()) as unknown as ToolSet;
-  for (const t of Object.values(tools)) {
+  for (const [name, t] of Object.entries(tools)) {
+    const execute = t.execute;
+    if (execute) {
+      // One log line per tool call: name, duration, outcome. Arguments and
+      // results are not logged (they can be large and are not needed to debug).
+      t.execute = async (input, options) => {
+        const start = performance.now();
+        const durationMs = () => Math.round(performance.now() - start);
+        try {
+          const output = (await execute(input, options)) as { isError?: boolean };
+          const fields = { tool: name, durationMs: durationMs() };
+          if (output?.isError) log.warn("tool call returned an error", fields);
+          else log.info("tool call", fields);
+          return output;
+        } catch (error) {
+          log.error("tool call failed", { tool: name, durationMs: durationMs(), ...errorFields(error) });
+          throw error;
+        }
+      };
+    }
     t.toModelOutput = (output: unknown) => {
       const r = output as { isError?: boolean; content?: { type: string; text?: string }[] };
       const text =

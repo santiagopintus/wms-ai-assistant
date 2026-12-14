@@ -23,6 +23,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # NEXT_PUBLIC_* values are inlined into the browser bundle: only public URLs may use the prefix.
+      - name: No secrets in NEXT_PUBLIC_ variables
+        run: |
+          unexpected=$(grep -rhoE 'NEXT_PUBLIC_[A-Z0-9_]+' apps/web \
+            --exclude-dir=node_modules --exclude-dir=.next --exclude-dir=test-results \
+            | sort -u | grep -vxE 'NEXT_PUBLIC_(BACKEND_URL|BASE_URL)' || true)
+          if [ -n "$unexpected" ]; then
+            echo "::error::Unexpected public env vars (they ship to the browser): $unexpected"
+            exit 1
+          fi
       - run: npm run lint
       - run: npm run build
       # Every workspace's jest suite; the Postgres integration test skips itself here.

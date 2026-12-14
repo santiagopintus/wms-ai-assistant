@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { db } from "../lib/db.js";
+import { errorFields } from "../lib/log.js";
 
 // Plain read-only REST endpoints for browsing raw table data in the admin
 // dashboard — separate from the AI tool-calling surface under /api/chat.
@@ -15,7 +16,7 @@ function asyncHandler(
 ) {
   return (req: Request, res: Response) => {
     fn(req, res).catch((err) => {
-      console.error(err);
+      req.log.error("data route failed", { path: req.path, ...errorFields(err) });
       res.status(500).json({ error: "Internal server error" });
     });
   };

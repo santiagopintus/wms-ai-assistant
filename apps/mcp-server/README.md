@@ -27,6 +27,7 @@ npm test -w mcp-server
 
 ### Tests
 
+- `src/app.test.ts` — HTTP surface: bearer auth, `Origin` check, health probes, request ids.
 - `src/server.test.ts` — every tool, input validation and database failures, over an in-memory transport with a fake DB.
 - `src/integration.test.ts` — every tool against a real, seeded Postgres while connected as the read-only role
   (also checks the role cannot write). Skipped unless `WMS_IT_DATABASE_URL` is set; CI runs it against a
@@ -59,3 +60,7 @@ npm test -w mcp-server
 - HTTP requires `Authorization: Bearer $MCP_AUTH_TOKEN` (constant-time compare) and rejects unknown browser `Origin`s.
 - Inputs are validated by zod before any query runs; all SQL is parameterized.
 - A failed query returns a generic tool error (`isError`); the real error (host, SQL, role) is only logged server-side.
+- `GET /health` (liveness) and `GET /health/ready` (runs `SELECT 1`) need no token and reveal no details.
+- Structured JSON logs on stderr, one line per tool call (`tool`, `durationMs`, `requestId` forwarded by the backend).
+
+Token and password rotation, logging and monitoring: [`docs/SECURITY.md`](../../docs/SECURITY.md).

@@ -22,6 +22,8 @@
       "inputPlaceholder": "Pregúntale al copiloto...",
       "thinking": "Pensando...",
       "error": "Algo salió mal. Inténtalo de nuevo.",
+      "errorRateLimited": "Estás enviando mensajes demasiado rápido. Espera un minuto e inténtalo de nuevo.",
+      "errorUnavailable": "El servicio de datos del almacén no está disponible. Inténtalo de nuevo en unos momentos.",
       "send": "Enviar mensaje",
       "copy": "Copiar respuesta",
       "copied": "Copiado",

@@ -1,6 +1,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { Queryable } from "./lib/db.js";
+import { memoryLogger, type Logger } from "./lib/log.js";
 import { createServer } from "./server.js";
 
 const PRODUCT = {
@@ -42,8 +43,8 @@ function fakeDb(): Queryable & { calls: { text: string; params?: unknown[] }[] }
   };
 }
 
-async function connect(db = fakeDb()) {
-  const server = createServer(db);
+async function connect(db = fakeDb(), log?: Logger) {
+  const server = createServer(db, { log });
   const client = new Client({ name: "test", version: "0.0.0" });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
@@ -207,21 +208,33 @@ describe("wms mcp server", () => {
     ["get_low_stock_items", {}],
     ["get_stock_history", { sku: "SKU-1001", days: 7 }],
   ])("%s turns a database failure into a generic tool error", async (name, args) => {
-    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    const { log, entries } = memoryLogger();
     const failing: Queryable = {
       async query() {
         throw new Error('password authentication failed for user "wms_mcp_ro" at db.internal:6543');
       },
     };
-    const { client } = await connect(failing as ReturnType<typeof fakeDb>);
+    const { client } = await connect(failing as ReturnType<typeof fakeDb>, log);
     const res = await client.callTool({ name, arguments: args });
     const text = JSON.stringify(res);
     expect(res.isError).toBe(true);
     expect(text).toContain("database query did not complete");
     expect(text).not.toContain("db.internal");
     expect(text).not.toContain("wms_mcp_ro");
-    expect(errorSpy).toHaveBeenCalled();
-    errorSpy.mockRestore();
+    // The real cause is kept server-side, as one structured line.
+    expect(entries).toEqual([
+      expect.objectContaining({ level: "error", msg: "tool call failed", tool: name, durationMs: expect.any(Number) }),
+    ]);
+    expect(JSON.stringify(entries)).toContain("db.internal");
+  });
+
+  it("logs one line per successful tool call with its duration", async () => {
+    const { log, entries } = memoryLogger();
+    const { client } = await connect(fakeDb(), log);
+    await client.callTool({ name: "get_stock", arguments: { sku: "SKU-1001" } });
+    expect(entries).toEqual([
+      expect.objectContaining({ level: "info", msg: "tool call", tool: "get_stock", durationMs: expect.any(Number) }),
+    ]);
   });
 
   it("every successful tool result matches its shared output contract", async () => {
