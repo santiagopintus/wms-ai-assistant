@@ -1,0 +1,7 @@
+-- Run once as an admin. The MCP server connects as this role, so even a bug
+-- or a prompt-injected tool call cannot modify data.
+create role wms_mcp_ro login password 'CHANGE_ME';
+grant usage on schema public to wms_mcp_ro;
+grant select on products, inventory, orders, order_items to wms_mcp_ro;
+alter role wms_mcp_ro set default_transaction_read_only = on;
+alter role wms_mcp_ro set statement_timeout = '5s';
