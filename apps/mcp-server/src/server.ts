@@ -8,7 +8,7 @@ import {
   stockHistoryResult,
   stockResult,
   topSellersResult,
-} from "./schemas.js";
+} from "wms-contracts";
 
 // Everything here is read-only; annotate so clients can skip confirmations.
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;

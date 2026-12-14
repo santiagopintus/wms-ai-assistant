@@ -4,15 +4,17 @@
   "private": true,
   "author": "Santiago Pintus",
   "workspaces": [
+    "packages/*",
     "apps/*"
   ],
   "scripts": {
     "dev": "concurrently -n web,backend -c blue,green \"npm run dev -w web\" \"npm run dev -w backend\"",
     "dev:web": "npm run dev -w web",
     "dev:backend": "npm run dev -w backend",
-    "build": "npm run build -w web && npm run build -w backend && npm run build -w mcp-server",
+    "build": "npm run build -w wms-contracts && npm run build -w web && npm run build -w backend && npm run build -w mcp-server",
     "lint": "npm run lint -w web",
-    "dev:mcp": "npm run dev -w mcp-server"
+    "dev:mcp": "npm run dev -w mcp-server",
+    "test": "npm run test --workspaces --if-present"
   },
   "devDependencies": {
     "concurrently": "^9"

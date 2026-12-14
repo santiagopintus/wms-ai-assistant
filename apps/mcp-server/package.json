@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "bin": { "wms-mcp": "dist/stdio.js" },
+  "bin": {
+    "wms-mcp": "dist/stdio.js"
+  },
   "scripts": {
     "dev": "tsx watch src/http.ts",
     "dev:stdio": "tsx src/stdio.ts",
@@ -11,13 +13,17 @@
     "start": "node dist/http.js",
     "start:stdio": "node dist/stdio.js",
     "inspect": "npx @modelcontextprotocol/inspector tsx src/stdio.ts",
-    "test": "jest"
+    "test": "jest",
+    "predev": "npm run build -w wms-contracts",
+    "pretest": "npm run build -w wms-contracts",
+    "prebuild": "npm run build -w wms-contracts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1",
     "dotenv": "^16",
     "express": "^4",
     "pg": "^8.23.0",
+    "wms-contracts": "*",
     "zod": "^3"
   },
   "devDependencies": {
