@@ -17,12 +17,12 @@ browser ──HTTPS──► backend /api/chat ──Bearer──► mcp-server 
 
 ## Secrets
 
-| Secret | Lives in | Never in |
-| --- | --- | --- |
-| `GROQ_API_KEY` | backend | web, repo |
-| `MCP_AUTH_TOKEN` | backend **and** mcp-server (same value) | web, repo |
-| `SUPABASE_DB_*` (role `wms_mcp_ro`) | mcp-server | web, repo |
-| `SUPABASE_DB_*` (owner role, for `seed` and `/api/*` data routes) | backend | web, repo |
+| Secret                                                            | Lives in                                | Never in  |
+| ----------------------------------------------------------------- | --------------------------------------- | --------- |
+| `GROQ_API_KEY`                                                    | backend                                 | web, repo |
+| `MCP_AUTH_TOKEN`                                                  | backend **and** mcp-server (same value) | web, repo |
+| `SUPABASE_DB_*` (role `wms_mcp_ro`)                               | mcp-server                              | web, repo |
+| `SUPABASE_DB_*` (owner role, for `seed` and `/api/*` data routes) | backend                                 | web, repo |
 
 Only public URLs may use the `NEXT_PUBLIC_` prefix (`NEXT_PUBLIC_BACKEND_URL`, `NEXT_PUBLIC_BASE_URL`): Next.js
 inlines those into the browser bundle. CI fails if any other `NEXT_PUBLIC_*` name appears in `apps/web`.
@@ -83,13 +83,13 @@ Data returned by tools (product names, categories) is treated as data:
 
 Both services write one JSON object per line (`time`, `level`, `msg`, `service`, `requestId`, ...):
 
-| Event | Service | Fields |
-| --- | --- | --- |
-| `request` | backend | `method`, `path`, `status`, `durationMs` (health checks are not logged) |
-| `tool call` / `tool call failed` | backend and mcp-server | `tool`, `durationMs`, `err` |
-| `chat turn finished` | backend | `steps`, `finishReason`, `inputTokens`, `outputTokens` |
-| `mcp unavailable`, `chat stream error` | backend | `err` |
-| `unauthorized mcp request` | mcp-server | `ip` |
+| Event                                  | Service                | Fields                                                                  |
+| -------------------------------------- | ---------------------- | ----------------------------------------------------------------------- |
+| `request`                              | backend                | `method`, `path`, `status`, `durationMs` (health checks are not logged) |
+| `tool call` / `tool call failed`       | backend and mcp-server | `tool`, `durationMs`, `err`                                             |
+| `chat turn finished`                   | backend                | `steps`, `finishReason`, `inputTokens`, `outputTokens`                  |
+| `mcp unavailable`, `chat stream error` | backend                | `err`                                                                   |
+| `unauthorized mcp request`             | mcp-server             | `ip`                                                                    |
 
 The backend assigns each request an id (or keeps a well-formed `X-Request-Id` from the proxy), returns it in the
 `X-Request-Id` response header and forwards it to the MCP server, so one chat turn can be traced across both services
@@ -98,12 +98,12 @@ The MCP server logs to stderr only, because in stdio mode stdout is the protocol
 
 ## Health checks and alerts
 
-| Endpoint | Meaning |
-| --- | --- |
-| `GET <backend>/health` | Backend process is up (liveness) |
-| `GET <backend>/health/ready` | Backend can reach the MCP server and the MCP server can reach the database |
-| `GET <mcp-server>/health` | MCP process is up |
-| `GET <mcp-server>/health/ready` | MCP server can run `SELECT 1` as `wms_mcp_ro` |
+| Endpoint                        | Meaning                                                                    |
+| ------------------------------- | -------------------------------------------------------------------------- |
+| `GET <backend>/health`          | Backend process is up (liveness)                                           |
+| `GET <backend>/health/ready`    | Backend can reach the MCP server and the MCP server can reach the database |
+| `GET <mcp-server>/health`       | MCP process is up                                                          |
+| `GET <mcp-server>/health/ready` | MCP server can run `SELECT 1` as `wms_mcp_ro`                              |
 
 None of them need auth or reveal error details.
 
@@ -130,7 +130,7 @@ APIs change between minor releases. Upgrade them deliberately and run the full t
 
 `npm audit --omit=dev` known findings, accepted until their major upgrades are planned:
 
-| Package | Advisory | Why it is accepted |
-| --- | --- | --- |
-| `zod` 3.x | Memory exhaustion validating oversized constrained collections ([GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)) | Fix is zod 4 (breaking, also for the MCP SDK schemas). Inputs reaching zod are capped first: 1 MB / 50 messages at the backend, 100 KB at the MCP server. |
-| `@fastify/busboy` (via `undici` in `ai` 5) | Multipart parsing issues | Fix is `ai` 6 (breaking). The app never parses multipart bodies (`Response.formData()`). |
+| Package                                    | Advisory                                                                                                                                  | Why it is accepted                                                                                                                                        |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `zod` 3.x                                  | Memory exhaustion validating oversized constrained collections ([GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)) | Fix is zod 4 (breaking, also for the MCP SDK schemas). Inputs reaching zod are capped first: 1 MB / 50 messages at the backend, 100 KB at the MCP server. |
+| `@fastify/busboy` (via `undici` in `ai` 5) | Multipart parsing issues                                                                                                                  | Fix is `ai` 6 (breaking). The app never parses multipart bodies (`Response.formData()`).                                                                  |

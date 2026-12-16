@@ -20,15 +20,36 @@ type Level = "info" | "warn" | "error";
 /** Errors become { name, message } — no stack traces or nested causes in log lines. */
 export function errorFields(error: unknown): LogFields {
   if (error instanceof Error) {
-    const cause = error.cause instanceof Error ? `${error.cause.name}: ${error.cause.message}` : undefined;
-    return { err: { name: error.name, message: error.message, ...(cause ? { cause } : {}) } };
+    const cause =
+      error.cause instanceof Error
+        ? `${error.cause.name}: ${error.cause.message}`
+        : undefined;
+    return {
+      err: {
+        name: error.name,
+        message: error.message,
+        ...(cause ? { cause } : {}),
+      },
+    };
   }
   return { err: { message: String(error) } };
 }
 
-export function createLogger(base: LogFields = {}, write: (level: Level, line: string) => void = defaultWrite): Logger {
+export function createLogger(
+  base: LogFields = {},
+  write: (level: Level, line: string) => void = defaultWrite,
+): Logger {
   const emit = (level: Level, msg: string, fields?: LogFields) =>
-    write(level, JSON.stringify({ time: new Date().toISOString(), level, msg, ...base, ...fields }));
+    write(
+      level,
+      JSON.stringify({
+        time: new Date().toISOString(),
+        level,
+        msg,
+        ...base,
+        ...fields,
+      }),
+    );
   return {
     info: (msg, fields) => emit("info", msg, fields),
     warn: (msg, fields) => emit("warn", msg, fields),

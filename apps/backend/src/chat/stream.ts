@@ -47,11 +47,21 @@ only the rows that satisfy it. If nothing matches, say so plainly.`;
 export type ChatErrorKind = "mcp_unavailable" | "model_error";
 
 /** Tool-level failures never get here: they are streamed as tool results (isError). */
-export function classifyError(error: unknown): { kind: ChatErrorKind; message: string } {
+export function classifyError(error: unknown): {
+  kind: ChatErrorKind;
+  message: string;
+} {
   if (error instanceof McpUnavailableError) {
-    return { kind: "mcp_unavailable", message: "The warehouse data service is unavailable. Please try again shortly." };
+    return {
+      kind: "mcp_unavailable",
+      message:
+        "The warehouse data service is unavailable. Please try again shortly.",
+    };
   }
-  return { kind: "model_error", message: "The assistant failed to respond. Please try again." };
+  return {
+    kind: "model_error",
+    message: "The assistant failed to respond. Please try again.",
+  };
 }
 
 /** Agent loop cap: tool round-trips + the final answer, per chat turn. */
@@ -65,11 +75,20 @@ export interface ChatDeps {
 }
 
 /** Shape check only; the AI SDK validates each message part when converting. */
-export function validateChatBody(body: unknown): { messages: UIMessage[] } | { error: string } {
+export function validateChatBody(
+  body: unknown,
+): { messages: UIMessage[] } | { error: string } {
   const messages = (body as { messages?: unknown } | undefined)?.messages;
-  if (!Array.isArray(messages) || messages.length === 0) return { error: "messages must be a non-empty array" };
-  if (messages.length > MAX_MESSAGES) return { error: `too many messages (max ${MAX_MESSAGES})` };
-  if (!messages.every((m) => m && typeof m === "object" && Array.isArray((m as UIMessage).parts))) {
+  if (!Array.isArray(messages) || messages.length === 0)
+    return { error: "messages must be a non-empty array" };
+  if (messages.length > MAX_MESSAGES)
+    return { error: `too many messages (max ${MAX_MESSAGES})` };
+  if (
+    !messages.every(
+      (m) =>
+        m && typeof m === "object" && Array.isArray((m as UIMessage).parts),
+    )
+  ) {
     return { error: "every message needs a parts array" };
   }
   return { messages: messages as UIMessage[] };
@@ -91,7 +110,9 @@ export function createChatHandler(deps: ChatDeps) {
       client = await deps.connect({ requestId: req.id });
       tools = await getMcpTools(client, log).catch(async (error) => {
         await client.close().catch(() => {});
-        throw new McpUnavailableError("Could not list MCP tools", { cause: error });
+        throw new McpUnavailableError("Could not list MCP tools", {
+          cause: error,
+        });
       });
     } catch (error) {
       log.error("mcp unavailable", errorFields(error));
@@ -108,7 +129,12 @@ export function createChatHandler(deps: ChatDeps) {
     } catch (error) {
       close();
       log.warn("invalid chat messages", errorFields(error));
-      res.status(400).json({ error: "invalid_request", message: "messages could not be read" });
+      res
+        .status(400)
+        .json({
+          error: "invalid_request",
+          message: "messages could not be read",
+        });
       return;
     }
 

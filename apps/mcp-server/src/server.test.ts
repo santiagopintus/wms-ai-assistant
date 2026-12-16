@@ -15,7 +15,9 @@ const PRODUCT = {
 };
 
 // Route by a distinctive fragment of each SQL statement.
-function fakeDb(): Queryable & { calls: { text: string; params?: unknown[] }[] } {
+function fakeDb(): Queryable & {
+  calls: { text: string; params?: unknown[] }[];
+} {
   const calls: { text: string; params?: unknown[] }[] = [];
   return {
     calls,
@@ -31,7 +33,17 @@ function fakeDb(): Queryable & { calls: { text: string; params?: unknown[] }[] }
         } as never;
       }
       if (text.includes("SUM(oi.quantity)"))
-        return { rows: [{ sku: "SKU-1001", name: "Hammer", category: "Tools", units_sold: "9", revenue: "112.5" }] } as never;
+        return {
+          rows: [
+            {
+              sku: "SKU-1001",
+              name: "Hammer",
+              category: "Tools",
+              units_sold: "9",
+              revenue: "112.5",
+            },
+          ],
+        } as never;
       if (text.includes("GROUP BY category"))
         return { rows: [{ category: "Tools", products: "3" }] } as never;
       if (text.includes("DISTINCT warehouse_location"))
@@ -62,8 +74,12 @@ describe("wms mcp server", () => {
       "get_stock_history",
       "get_top_selling_products",
     ]);
-    expect((await client.listResources()).resources.map((r) => r.uri)).toContain("wms://catalog");
-    expect((await client.listPrompts()).prompts.map((p) => p.name)).toContain("weekly_restock_review");
+    expect(
+      (await client.listResources()).resources.map((r) => r.uri),
+    ).toContain("wms://catalog");
+    expect((await client.listPrompts()).prompts.map((p) => p.name)).toContain(
+      "weekly_restock_review",
+    );
   });
 
   it("marks every tool read-only and publishes an output schema", async () => {
@@ -76,7 +92,10 @@ describe("wms mcp server", () => {
 
   it("get_stock returns structured content", async () => {
     const { client } = await connect();
-    const res = await client.callTool({ name: "get_stock", arguments: { sku: "SKU-1001" } });
+    const res = await client.callTool({
+      name: "get_stock",
+      arguments: { sku: "SKU-1001" },
+    });
     expect(res.structuredContent).toMatchObject({
       found: true,
       product: { sku: "SKU-1001", quantityOnHand: 4, reorderThreshold: 10 },
@@ -85,9 +104,15 @@ describe("wms mcp server", () => {
 
   it("get_stock reports an unknown SKU without erroring", async () => {
     const { client } = await connect();
-    const res = await client.callTool({ name: "get_stock", arguments: { sku: "NOPE" } });
+    const res = await client.callTool({
+      name: "get_stock",
+      arguments: { sku: "NOPE" },
+    });
     expect(res.isError).toBeFalsy();
-    expect(res.structuredContent).toMatchObject({ found: false, product: null });
+    expect(res.structuredContent).toMatchObject({
+      found: false,
+      product: null,
+    });
   });
 
   it("get_low_stock_items accepts an explicit null threshold", async () => {
@@ -117,14 +142,21 @@ describe("wms mcp server", () => {
       arguments: { sku: "SKU-1001", days: 3 },
     });
     // current = 4; sold 1,2,3 -> end-of-day levels: 4+2+3, 4+3, 4
-    expect((res.structuredContent as { points: { estimatedQuantity: number }[] }).points.map((p) => p.estimatedQuantity)).toEqual([9, 7, 4]);
+    expect(
+      (
+        res.structuredContent as { points: { estimatedQuantity: number }[] }
+      ).points.map((p) => p.estimatedQuantity),
+    ).toEqual([9, 7, 4]);
   });
 
   it("serves the catalog resource", async () => {
     const { client } = await connect();
     const res = await client.readResource({ uri: "wms://catalog" });
     const text = (res.contents[0] as { text: string }).text;
-    expect(JSON.parse(text)).toEqual({ categories: [{ name: "Tools", products: 3 }], locations: ["A-1"] });
+    expect(JSON.parse(text)).toEqual({
+      categories: [{ name: "Tools", products: 3 }],
+      locations: ["A-1"],
+    });
   });
 
   it("get_all_stock sorts by quantity by default and by name on request", async () => {
@@ -132,12 +164,22 @@ describe("wms mcp server", () => {
     const res = await client.callTool({ name: "get_all_stock", arguments: {} });
     expect(res.structuredContent).toEqual({
       items: [
-        { sku: "SKU-1001", name: "Hammer", category: "Tools", price: 12.5, quantityOnHand: 4, warehouseLocation: "A-1" },
+        {
+          sku: "SKU-1001",
+          name: "Hammer",
+          category: "Tools",
+          price: 12.5,
+          quantityOnHand: 4,
+          warehouseLocation: "A-1",
+        },
       ],
     });
     expect(db.calls.at(-1)?.text).toContain("quantity_on_hand DESC");
 
-    await client.callTool({ name: "get_all_stock", arguments: { sortBy: "name" } });
+    await client.callTool({
+      name: "get_all_stock",
+      arguments: { sortBy: "name" },
+    });
     expect(db.calls.at(-1)?.text).toContain("p.name ASC");
   });
 
@@ -159,7 +201,15 @@ describe("wms mcp server", () => {
     });
     expect(res.structuredContent).toEqual({
       periodDays: 30,
-      items: [{ sku: "SKU-1001", name: "Hammer", category: "Tools", unitsSold: 9, revenue: 112.5 }],
+      items: [
+        {
+          sku: "SKU-1001",
+          name: "Hammer",
+          category: "Tools",
+          unitsSold: 9,
+          revenue: 112.5,
+        },
+      ],
     });
     expect(db.calls.at(-1)?.params).toEqual([30, 5]);
     expect((res.content as { text: string }[])[0].text).toContain("Hammer (9)");
@@ -173,7 +223,15 @@ describe("wms mcp server", () => {
     });
     expect(db.calls.at(-1)?.params).toEqual([25]);
     expect(res.structuredContent).toEqual({
-      items: [{ sku: "SKU-1001", name: "Hammer", category: "Tools", quantityOnHand: 4, reorderThreshold: 10 }],
+      items: [
+        {
+          sku: "SKU-1001",
+          name: "Hammer",
+          category: "Tools",
+          quantityOnHand: 4,
+          reorderThreshold: 10,
+        },
+      ],
     });
   });
 
@@ -184,7 +242,12 @@ describe("wms mcp server", () => {
       arguments: { sku: "NOPE", days: 7 },
     });
     expect(res.isError).toBeFalsy();
-    expect(res.structuredContent).toEqual({ found: false, sku: "NOPE", currentQuantity: null, points: [] });
+    expect(res.structuredContent).toEqual({
+      found: false,
+      sku: "NOPE",
+      currentQuantity: null,
+      points: [],
+    });
   });
 
   it.each([
@@ -207,33 +270,54 @@ describe("wms mcp server", () => {
     ["get_top_selling_products", { n: 5, periodDays: 7 }],
     ["get_low_stock_items", {}],
     ["get_stock_history", { sku: "SKU-1001", days: 7 }],
-  ])("%s turns a database failure into a generic tool error", async (name, args) => {
-    const { log, entries } = memoryLogger();
-    const failing: Queryable = {
-      async query() {
-        throw new Error('password authentication failed for user "wms_mcp_ro" at db.internal:6543');
-      },
-    };
-    const { client } = await connect(failing as ReturnType<typeof fakeDb>, log);
-    const res = await client.callTool({ name, arguments: args });
-    const text = JSON.stringify(res);
-    expect(res.isError).toBe(true);
-    expect(text).toContain("database query did not complete");
-    expect(text).not.toContain("db.internal");
-    expect(text).not.toContain("wms_mcp_ro");
-    // The real cause is kept server-side, as one structured line.
-    expect(entries).toEqual([
-      expect.objectContaining({ level: "error", msg: "tool call failed", tool: name, durationMs: expect.any(Number) }),
-    ]);
-    expect(JSON.stringify(entries)).toContain("db.internal");
-  });
+  ])(
+    "%s turns a database failure into a generic tool error",
+    async (name, args) => {
+      const { log, entries } = memoryLogger();
+      const failing: Queryable = {
+        async query() {
+          throw new Error(
+            'password authentication failed for user "wms_mcp_ro" at db.internal:6543',
+          );
+        },
+      };
+      const { client } = await connect(
+        failing as ReturnType<typeof fakeDb>,
+        log,
+      );
+      const res = await client.callTool({ name, arguments: args });
+      const text = JSON.stringify(res);
+      expect(res.isError).toBe(true);
+      expect(text).toContain("database query did not complete");
+      expect(text).not.toContain("db.internal");
+      expect(text).not.toContain("wms_mcp_ro");
+      // The real cause is kept server-side, as one structured line.
+      expect(entries).toEqual([
+        expect.objectContaining({
+          level: "error",
+          msg: "tool call failed",
+          tool: name,
+          durationMs: expect.any(Number),
+        }),
+      ]);
+      expect(JSON.stringify(entries)).toContain("db.internal");
+    },
+  );
 
   it("logs one line per successful tool call with its duration", async () => {
     const { log, entries } = memoryLogger();
     const { client } = await connect(fakeDb(), log);
-    await client.callTool({ name: "get_stock", arguments: { sku: "SKU-1001" } });
+    await client.callTool({
+      name: "get_stock",
+      arguments: { sku: "SKU-1001" },
+    });
     expect(entries).toEqual([
-      expect.objectContaining({ level: "info", msg: "tool call", tool: "get_stock", durationMs: expect.any(Number) }),
+      expect.objectContaining({
+        level: "info",
+        msg: "tool call",
+        tool: "get_stock",
+        durationMs: expect.any(Number),
+      }),
     ]);
   });
 
@@ -249,7 +333,9 @@ describe("wms mcp server", () => {
     ];
     for (const [name, args] of calls) {
       const res = await client.callTool({ name, arguments: args });
-      expect(toolOutputSchemas[name].safeParse(res.structuredContent).success).toBe(true);
+      expect(
+        toolOutputSchemas[name].safeParse(res.structuredContent).success,
+      ).toBe(true);
     }
   });
 });

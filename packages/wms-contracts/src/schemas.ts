@@ -81,7 +81,9 @@ export const toolOutputSchemas = {
 } as const;
 
 export type ToolName = keyof typeof toolOutputSchemas;
-export type ToolOutputs = { [K in ToolName]: z.infer<(typeof toolOutputSchemas)[K]> };
+export type ToolOutputs = {
+  [K in ToolName]: z.infer<(typeof toolOutputSchemas)[K]>;
+};
 
 export function isToolName(name: string): name is ToolName {
   return Object.prototype.hasOwnProperty.call(toolOutputSchemas, name);
@@ -89,5 +91,8 @@ export function isToolName(name: string): name is ToolName {
 
 /** Validate an MCP tool's structuredContent; returns a zod SafeParse result, or null for unknown tools. */
 export function parseToolOutput<K extends ToolName>(name: K, data: unknown) {
-  return toolOutputSchemas[name].safeParse(data) as z.SafeParseReturnType<unknown, ToolOutputs[K]>;
+  return toolOutputSchemas[name].safeParse(data) as z.SafeParseReturnType<
+    unknown,
+    ToolOutputs[K]
+  >;
 }

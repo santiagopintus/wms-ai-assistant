@@ -13,7 +13,9 @@ export function getStockStatus(quantity: number, reorderThreshold: number): Stoc
 export function countLowStock(products: Product[], inventory: Inventory[]): number {
   const quantityByProduct = new Map(inventory.map((i) => [i.product_id, i.quantity_on_hand]));
   return products.filter(
-    (product) => getStockStatus(quantityByProduct.get(product.id) ?? 0, product.reorder_threshold) !== 'inStock'
+    (product) =>
+      getStockStatus(quantityByProduct.get(product.id) ?? 0, product.reorder_threshold) !==
+      'inStock'
   ).length;
 }
 

@@ -5,12 +5,16 @@
   "description": "Shared zod schemas for WMS MCP tool outputs (server validates, UI parses before rendering).",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "jest"
   },
-  "dependencies": { "zod": "^3" },
+  "dependencies": {
+    "zod": "^3"
+  },
   "devDependencies": {
     "@types/jest": "^30.0.0",
     "@types/node": "^20",

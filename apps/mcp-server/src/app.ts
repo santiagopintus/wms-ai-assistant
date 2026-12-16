@@ -18,7 +18,12 @@ export interface HttpAppOptions {
 const REQUEST_ID = /^[\w.:-]{1,128}$/;
 
 /** Express app for the Streamable HTTP transport (stateless). Exported for tests. */
-export function createHttpApp({ db, token, allowedOrigins = [], log = rootLogger }: HttpAppOptions) {
+export function createHttpApp({
+  db,
+  token,
+  allowedOrigins = [],
+  log = rootLogger,
+}: HttpAppOptions) {
   if (!token) throw new Error("createHttpApp: token is required");
   const expected = Buffer.from(token);
 
@@ -62,11 +67,14 @@ export function createHttpApp({ db, token, allowedOrigins = [], log = rootLogger
   // Stateless mode: a fresh server + transport per request, no session store.
   app.post("/mcp", async (req, res) => {
     const incoming = req.get("x-request-id");
-    const requestId = incoming && REQUEST_ID.test(incoming) ? incoming : randomUUID();
+    const requestId =
+      incoming && REQUEST_ID.test(incoming) ? incoming : randomUUID();
     res.setHeader("X-Request-Id", requestId);
     const reqLog = log.child({ requestId });
     const server = createServer(db, { log: reqLog });
-    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+    const transport = new StreamableHTTPServerTransport({
+      sessionIdGenerator: undefined,
+    });
     res.on("close", () => {
       void transport.close();
       void server.close();

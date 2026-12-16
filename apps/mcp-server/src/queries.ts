@@ -31,7 +31,8 @@ export async function getStock(db: Queryable, sku: string) {
 }
 
 export async function getAllStock(db: Queryable, sortBy: "quantity" | "name") {
-  const orderBy = sortBy === "name" ? "p.name ASC" : "quantity_on_hand DESC NULLS LAST";
+  const orderBy =
+    sortBy === "name" ? "p.name ASC" : "quantity_on_hand DESC NULLS LAST";
   const { rows } = await db.query<{
     sku: string;
     name: string;
@@ -57,7 +58,11 @@ export async function getAllStock(db: Queryable, sortBy: "quantity" | "name") {
   }));
 }
 
-export async function getTopSellingProducts(db: Queryable, n: number, periodDays: number) {
+export async function getTopSellingProducts(
+  db: Queryable,
+  n: number,
+  periodDays: number,
+) {
   const { rows } = await db.query<{
     sku: string;
     name: string;
@@ -86,7 +91,10 @@ export async function getTopSellingProducts(db: Queryable, n: number, periodDays
   }));
 }
 
-export async function getLowStockItems(db: Queryable, thresholdOverride?: number) {
+export async function getLowStockItems(
+  db: Queryable,
+  thresholdOverride?: number,
+) {
   const { rows } = await db.query<{
     sku: string;
     name: string;
@@ -116,7 +124,11 @@ export async function getLowStockItems(db: Queryable, thresholdOverride?: number
  * from today's quantity and adding back each day's units sold. Restocks are
  * not recorded, so this is an estimate (and the tool says so).
  */
-export async function getStockHistory(db: Queryable, sku: string, days: number) {
+export async function getStockHistory(
+  db: Queryable,
+  sku: string,
+  days: number,
+) {
   const current = await getStock(db, sku);
   if (!current) return null;
 
@@ -166,7 +178,10 @@ export async function getCatalog(db: Queryable) {
     ),
   ]);
   return {
-    categories: cats.rows.map((r) => ({ name: r.category, products: Number(r.products) })),
+    categories: cats.rows.map((r) => ({
+      name: r.category,
+      products: Number(r.products),
+    })),
     locations: locs.rows.map((r) => r.warehouse_location),
   };
 }

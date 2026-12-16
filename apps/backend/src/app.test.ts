@@ -27,14 +27,22 @@ const data = Router().get("/products", (_req, res) => {
 const app = (over: Partial<AppConfig> = {}, ready = async () => true) =>
   createApp(config(over), { chat: okChat, data, ready });
 
-const msg = { messages: [{ id: "1", role: "user", parts: [{ type: "text", text: "hi" }] }] };
+const msg = {
+  messages: [{ id: "1", role: "user", parts: [{ type: "text", text: "hi" }] }],
+};
 
 describe("backend app", () => {
   it("only allows the configured browser origin", async () => {
     const a = app();
-    const allowed = await request(a).get("/api/products").set("Origin", "https://wms.example.com");
-    expect(allowed.headers["access-control-allow-origin"]).toBe("https://wms.example.com");
-    const other = await request(a).get("/api/products").set("Origin", "https://evil.example");
+    const allowed = await request(a)
+      .get("/api/products")
+      .set("Origin", "https://wms.example.com");
+    expect(allowed.headers["access-control-allow-origin"]).toBe(
+      "https://wms.example.com",
+    );
+    const other = await request(a)
+      .get("/api/products")
+      .set("Origin", "https://evil.example");
     expect(other.headers["access-control-allow-origin"]).toBeUndefined();
   });
 
@@ -58,10 +66,22 @@ describe("backend app", () => {
 
   it("rejects oversized and malformed bodies with JSON errors", async () => {
     const a = app({ bodyLimit: "1kb" });
-    const big = { messages: [{ id: "1", role: "user", parts: [{ type: "text", text: "x".repeat(2000) }] }] };
+    const big = {
+      messages: [
+        {
+          id: "1",
+          role: "user",
+          parts: [{ type: "text", text: "x".repeat(2000) }],
+        },
+      ],
+    };
     const tooBig = await request(a).post("/api/chat").send(big).expect(413);
     expect(tooBig.body.error).toBe("payload_too_large");
-    const bad = await request(a).post("/api/chat").set("Content-Type", "application/json").send("{nope").expect(400);
+    const bad = await request(a)
+      .post("/api/chat")
+      .set("Content-Type", "application/json")
+      .send("{nope")
+      .expect(400);
     expect(bad.body.error).toBe("invalid_request");
   });
 
@@ -69,16 +89,28 @@ describe("backend app", () => {
     const a = app({ chatPerMinute: 100 });
     const own = await request(a).post("/api/chat").send(msg).expect(200);
     expect(own.headers["x-request-id"]).toBe(own.body.requestId);
-    const upstream = await request(a).post("/api/chat").set("X-Request-Id", "lb-42").send(msg).expect(200);
+    const upstream = await request(a)
+      .post("/api/chat")
+      .set("X-Request-Id", "lb-42")
+      .send(msg)
+      .expect(200);
     expect(upstream.body.requestId).toBe("lb-42");
-    const bogus = await request(a).post("/api/chat").set("X-Request-Id", "a b c").send(msg).expect(200);
+    const bogus = await request(a)
+      .post("/api/chat")
+      .set("X-Request-Id", "a b c")
+      .send(msg)
+      .expect(200);
     expect(bogus.body.requestId).not.toBe("a b c");
   });
 
   it("serves liveness always and readiness from the dependency check", async () => {
     await request(app()).get("/health").expect(200, { ok: true });
-    await request(app({}, async () => true)).get("/health/ready").expect(200, { ok: true, mcp: true });
-    await request(app({}, async () => false)).get("/health/ready").expect(503, { ok: false, mcp: false });
+    await request(app({}, async () => true))
+      .get("/health/ready")
+      .expect(200, { ok: true, mcp: true });
+    await request(app({}, async () => false))
+      .get("/health/ready")
+      .expect(503, { ok: false, mcp: false });
   });
 });
 
@@ -89,7 +121,15 @@ describe("validateChatBody", () => {
     [{ messages: [] }, /non-empty/],
     [{ messages: "hi" }, /non-empty/],
     [{ messages: [{ role: "user" }] }, /parts/],
-    [{ messages: Array.from({ length: MAX_MESSAGES + 1 }, () => msg.messages[0]) }, /too many/],
+    [
+      {
+        messages: Array.from(
+          { length: MAX_MESSAGES + 1 },
+          () => msg.messages[0],
+        ),
+      },
+      /too many/,
+    ],
   ])("rejects %j", (body, error) => {
     const out = validateChatBody(body);
     expect("error" in out && out.error).toMatch(error);
@@ -102,7 +142,9 @@ describe("validateChatBody", () => {
 
 describe("appConfigFromEnv", () => {
   it("requires CORS_ORIGIN in production", () => {
-    expect(() => appConfigFromEnv({ NODE_ENV: "production" })).toThrow(/CORS_ORIGIN/);
+    expect(() => appConfigFromEnv({ NODE_ENV: "production" })).toThrow(
+      /CORS_ORIGIN/,
+    );
   });
 
   it("parses a comma-separated origin list and numeric limits", () => {

@@ -11,12 +11,13 @@ import { errorFields } from "../lib/log.js";
 export const dataRouter = Router();
 
 // Express 4 doesn't catch rejected promises from async handlers on its own.
-function asyncHandler(
-  fn: (req: Request, res: Response) => Promise<void>,
-) {
+function asyncHandler(fn: (req: Request, res: Response) => Promise<void>) {
   return (req: Request, res: Response) => {
     fn(req, res).catch((err) => {
-      req.log.error("data route failed", { path: req.path, ...errorFields(err) });
+      req.log.error("data route failed", {
+        path: req.path,
+        ...errorFields(err),
+      });
       res.status(500).json({ error: "Internal server error" });
     });
   };

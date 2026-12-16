@@ -17,4 +17,6 @@ const app = createHttpApp({
 
 const port = Number(process.env.MCP_PORT) || 4100;
 app.set("trust proxy", Number(process.env.TRUST_PROXY) || 0);
-app.listen(port, () => logger.info("wms-mcp listening", { port, path: "/mcp" }));
+app.listen(port, () =>
+  logger.info("wms-mcp listening", { port, path: "/mcp" }),
+);

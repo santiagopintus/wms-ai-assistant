@@ -65,7 +65,9 @@ describe('api client', () => {
     ['getOrders', getOrders],
     ['getOrderItems', getOrderItems],
   ])('%s propagates a network failure', async (_name, fn) => {
-    global.fetch = jest.fn().mockRejectedValue(new Error('network down')) as unknown as typeof fetch;
+    global.fetch = jest
+      .fn()
+      .mockRejectedValue(new Error('network down')) as unknown as typeof fetch;
 
     await expect(fn()).rejects.toThrow('network down');
   });

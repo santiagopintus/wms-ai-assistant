@@ -21,16 +21,21 @@ export interface AppConfig {
 
 const intEnv = (value: string | undefined, fallback: number) => {
   const n = Number(value);
-  return Number.isInteger(n) && n >= 0 && value !== "" && value !== undefined ? n : fallback;
+  return Number.isInteger(n) && n >= 0 && value !== "" && value !== undefined
+    ? n
+    : fallback;
 };
 
-export function appConfigFromEnv(env: NodeJS.ProcessEnv = process.env): AppConfig {
+export function appConfigFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): AppConfig {
   const corsOrigins = (env.CORS_ORIGIN ?? "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
   if (corsOrigins.length === 0) {
-    if (env.NODE_ENV === "production") throw new Error("Missing required env var in production: CORS_ORIGIN");
+    if (env.NODE_ENV === "production")
+      throw new Error("Missing required env var in production: CORS_ORIGIN");
     corsOrigins.push("http://localhost:3000");
   }
   return {
@@ -62,11 +67,17 @@ export interface AppRoutes {
 }
 
 /** Pings the MCP server's readiness probe (which in turn checks its database). */
-export function mcpReady(mcpServerUrl: string, timeoutMs = 5000): () => Promise<boolean> {
+export function mcpReady(
+  mcpServerUrl: string,
+  timeoutMs = 5000,
+): () => Promise<boolean> {
   const url = new URL("/health/ready", mcpServerUrl);
   return async () => {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), redirect: "error" });
+      const res = await fetch(url, {
+        signal: AbortSignal.timeout(timeoutMs),
+        redirect: "error",
+      });
       return res.ok;
     } catch {
       return false;
@@ -80,7 +91,9 @@ export function createApp(config: AppConfig, routes: AppRoutes) {
   app.set("trust proxy", config.trustProxy);
 
   app.use(requestContext());
-  app.use(cors({ origin: config.corsOrigins, exposedHeaders: ["X-Request-Id"] }));
+  app.use(
+    cors({ origin: config.corsOrigins, exposedHeaders: ["X-Request-Id"] }),
+  );
 
   // Liveness: the process is up. Readiness: it can actually answer a chat turn.
   app.get("/health", (_req, res) => res.json({ ok: true }));
@@ -94,19 +107,46 @@ export function createApp(config: AppConfig, routes: AppRoutes) {
 
   app.post(
     "/api/chat",
-    limiter(config.chatPerDay, 24 * 60 * 60_000, "Daily message limit reached. Please come back tomorrow."),
-    limiter(config.chatPerMinute, 60_000, "Too many messages. Please wait a minute and try again."),
+    limiter(
+      config.chatPerDay,
+      24 * 60 * 60_000,
+      "Daily message limit reached. Please come back tomorrow.",
+    ),
+    limiter(
+      config.chatPerMinute,
+      60_000,
+      "Too many messages. Please wait a minute and try again.",
+    ),
     routes.chat,
   );
-  app.use("/api", limiter(config.apiPerMinute, 60_000, "Too many requests. Please slow down."), routes.data);
+  app.use(
+    "/api",
+    limiter(
+      config.apiPerMinute,
+      60_000,
+      "Too many requests. Please slow down.",
+    ),
+    routes.data,
+  );
 
   // Malformed or oversized JSON: a clean 4xx instead of Express's HTML error page.
   app.use(((err, req, res, next) => {
     if (res.headersSent) return next(err);
-    const status = typeof err?.status === "number" && err.status >= 400 && err.status < 500 ? err.status : 500;
-    if (status === 500) req.log.error("unhandled error", { err: { name: err?.name, message: err?.message } });
+    const status =
+      typeof err?.status === "number" && err.status >= 400 && err.status < 500
+        ? err.status
+        : 500;
+    if (status === 500)
+      req.log.error("unhandled error", {
+        err: { name: err?.name, message: err?.message },
+      });
     res.status(status).json({
-      error: status === 413 ? "payload_too_large" : status === 500 ? "internal_error" : "invalid_request",
+      error:
+        status === 413
+          ? "payload_too_large"
+          : status === 500
+            ? "internal_error"
+            : "invalid_request",
     });
   }) as express.ErrorRequestHandler);
 

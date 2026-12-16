@@ -1,4 +1,7 @@
-import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
+import {
+  McpServer,
+  ResourceTemplate,
+} from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Queryable } from "./lib/db.js";
 import { errorFields, logger as rootLogger, type Logger } from "./lib/log.js";
@@ -14,7 +17,10 @@ import {
 // Everything here is read-only; annotate so clients can skip confirmations.
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
 
-function result<T extends Record<string, unknown>>(structuredContent: T, summary: string) {
+function result<T extends Record<string, unknown>>(
+  structuredContent: T,
+  summary: string,
+) {
   return {
     // Short text for the model / non-UI clients; full data for rich UIs.
     content: [{ type: "text" as const, text: summary }],
@@ -28,7 +34,11 @@ function result<T extends Record<string, unknown>>(structuredContent: T, summary
  * error is logged server-side. (Input validation errors are produced by the
  * SDK before the handler runs and stay descriptive, so the model can retry.)
  */
-function guarded<A extends unknown[], R>(log: Logger, tool: string, handler: (...args: A) => Promise<R>) {
+function guarded<A extends unknown[], R>(
+  log: Logger,
+  tool: string,
+  handler: (...args: A) => Promise<R>,
+) {
   return async (...args: A) => {
     const start = performance.now();
     const durationMs = () => Math.round(performance.now() - start);
@@ -37,9 +47,18 @@ function guarded<A extends unknown[], R>(log: Logger, tool: string, handler: (..
       log.info("tool call", { tool, durationMs: durationMs() });
       return out;
     } catch (error) {
-      log.error("tool call failed", { tool, durationMs: durationMs(), ...errorFields(error) });
+      log.error("tool call failed", {
+        tool,
+        durationMs: durationMs(),
+        ...errorFields(error),
+      });
       return {
-        content: [{ type: "text" as const, text: `${tool} failed: the warehouse database query did not complete.` }],
+        content: [
+          {
+            type: "text" as const,
+            text: `${tool} failed: the warehouse database query did not complete.`,
+          },
+        ],
         isError: true,
       };
     }
@@ -51,7 +70,10 @@ export interface ServerOptions {
   log?: Logger;
 }
 
-export function createServer(db: Queryable, { log = rootLogger }: ServerOptions = {}): McpServer {
+export function createServer(
+  db: Queryable,
+  { log = rootLogger }: ServerOptions = {},
+): McpServer {
   const server = new McpServer({ name: "wms-mcp", version: "0.1.0" });
 
   server.registerTool(
@@ -60,7 +82,9 @@ export function createServer(db: Queryable, { log = rootLogger }: ServerOptions 
       title: "Get stock for a SKU",
       description:
         "Look up current stock (quantity on hand, location, price, reorder threshold) for a single product by SKU.",
-      inputSchema: { sku: z.string().min(1).describe("Product SKU, e.g. SKU-1001") },
+      inputSchema: {
+        sku: z.string().min(1).describe("Product SKU, e.g. SKU-1001"),
+      },
       outputSchema: stockResult.shape,
       annotations: READ_ONLY,
     },
@@ -102,8 +126,18 @@ export function createServer(db: Queryable, { log = rootLogger }: ServerOptions 
       title: "Top selling products",
       description: "Best-selling products by units sold over a recent period.",
       inputSchema: {
-        n: z.number().int().min(1).max(50).describe("How many products to return"),
-        periodDays: z.number().int().min(1).max(365).describe("Look back this many days"),
+        n: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .describe("How many products to return"),
+        periodDays: z
+          .number()
+          .int()
+          .min(1)
+          .max(365)
+          .describe("Look back this many days"),
       },
       outputSchema: topSellersResult.shape,
       annotations: READ_ONLY,
@@ -133,18 +167,28 @@ export function createServer(db: Queryable, { log = rootLogger }: ServerOptions 
           .int()
           .nonnegative()
           .nullish()
-          .describe("Use this quantity instead of each product's own reorder threshold"),
+          .describe(
+            "Use this quantity instead of each product's own reorder threshold",
+          ),
       },
       outputSchema: lowStockResult.shape,
       annotations: READ_ONLY,
     },
     guarded(log, "get_low_stock_items", async ({ thresholdOverride }) => {
-      const items = await q.getLowStockItems(db, thresholdOverride ?? undefined);
+      const items = await q.getLowStockItems(
+        db,
+        thresholdOverride ?? undefined,
+      );
       return result(
         { items },
         items.length
           ? `${items.length} products need restocking: ` +
-              items.slice(0, 10).map((i) => `${i.sku} (${i.quantityOnHand}/${i.reorderThreshold})`).join(", ") +
+              items
+                .slice(0, 10)
+                .map(
+                  (i) => `${i.sku} (${i.quantityOnHand}/${i.reorderThreshold})`,
+                )
+                .join(", ") +
               (items.length > 10 ? ", …" : "")
           : "No products are below their reorder threshold.",
       );
@@ -159,7 +203,12 @@ export function createServer(db: Queryable, { log = rootLogger }: ServerOptions 
         "Daily units sold and ESTIMATED stock level for a SKU over the last N days (for trend charts). Levels are reconstructed from sales; restocks are not recorded.",
       inputSchema: {
         sku: z.string().min(1).describe("Product SKU"),
-        days: z.number().int().min(2).max(180).describe("Number of days of history"),
+        days: z
+          .number()
+          .int()
+          .min(2)
+          .max(180)
+          .describe("Number of days of history"),
       },
       outputSchema: stockHistoryResult.shape,
       annotations: READ_ONLY,
@@ -185,12 +234,17 @@ export function createServer(db: Queryable, { log = rootLogger }: ServerOptions 
     "wms://catalog",
     {
       title: "Warehouse catalog",
-      description: "Product categories and warehouse locations that exist in the data.",
+      description:
+        "Product categories and warehouse locations that exist in the data.",
       mimeType: "application/json",
     },
     async (uri) => ({
       contents: [
-        { uri: uri.href, mimeType: "application/json", text: JSON.stringify(await q.getCatalog(db), null, 2) },
+        {
+          uri: uri.href,
+          mimeType: "application/json",
+          text: JSON.stringify(await q.getCatalog(db), null, 2),
+        },
       ],
     }),
   );
@@ -206,7 +260,13 @@ export function createServer(db: Queryable, { log = rootLogger }: ServerOptions 
     async (uri, { sku }) => {
       const product = await q.getStock(db, String(sku));
       return {
-        contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(product) }],
+        contents: [
+          {
+            uri: uri.href,
+            mimeType: "application/json",
+            text: JSON.stringify(product),
+          },
+        ],
       };
     },
   );
@@ -215,8 +275,14 @@ export function createServer(db: Queryable, { log = rootLogger }: ServerOptions 
     "weekly_restock_review",
     {
       title: "Weekly restock review",
-      description: "Review what is low on stock and what sold best, then propose a restock plan.",
-      argsSchema: { periodDays: z.string().optional().describe("Sales window in days (default 7)") },
+      description:
+        "Review what is low on stock and what sold best, then propose a restock plan.",
+      argsSchema: {
+        periodDays: z
+          .string()
+          .optional()
+          .describe("Sales window in days (default 7)"),
+      },
     },
     ({ periodDays }) => ({
       messages: [

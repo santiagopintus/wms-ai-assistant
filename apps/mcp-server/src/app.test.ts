@@ -19,24 +19,40 @@ const initialize = {
   jsonrpc: "2.0",
   id: 1,
   method: "initialize",
-  params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "0" } },
+  params: {
+    protocolVersion: "2025-06-18",
+    capabilities: {},
+    clientInfo: { name: "t", version: "0" },
+  },
 };
 
 const mcpPost = (app: ReturnType<typeof createHttpApp>) =>
-  request(app).post("/mcp").set("Accept", "application/json, text/event-stream");
+  request(app)
+    .post("/mcp")
+    .set("Accept", "application/json, text/event-stream");
 
 describe("MCP HTTP app", () => {
   it("rejects requests without the bearer token and logs it without the token", async () => {
     const { log, entries } = memoryLogger();
     const app = createHttpApp({ db: okDb, token: TOKEN, log });
     await mcpPost(app).send(initialize).expect(401);
-    await mcpPost(app).set("Authorization", "Bearer wrong-token-000000000").send(initialize).expect(401);
-    expect(entries.map((e) => e.msg)).toEqual(["unauthorized mcp request", "unauthorized mcp request"]);
+    await mcpPost(app)
+      .set("Authorization", "Bearer wrong-token-000000000")
+      .send(initialize)
+      .expect(401);
+    expect(entries.map((e) => e.msg)).toEqual([
+      "unauthorized mcp request",
+      "unauthorized mcp request",
+    ]);
     expect(JSON.stringify(entries)).not.toContain("wrong-token");
   });
 
   it("rejects browser origins that are not allowlisted, even with a valid token", async () => {
-    const app = createHttpApp({ db: okDb, token: TOKEN, log: memoryLogger().log });
+    const app = createHttpApp({
+      db: okDb,
+      token: TOKEN,
+      log: memoryLogger().log,
+    });
     await mcpPost(app)
       .set("Authorization", `Bearer ${TOKEN}`)
       .set("Origin", "https://evil.example")
@@ -45,7 +61,11 @@ describe("MCP HTTP app", () => {
   });
 
   it("echoes a well-formed X-Request-Id and replaces a malformed one", async () => {
-    const app = createHttpApp({ db: okDb, token: TOKEN, log: memoryLogger().log });
+    const app = createHttpApp({
+      db: okDb,
+      token: TOKEN,
+      log: memoryLogger().log,
+    });
     const ok = await mcpPost(app)
       .set("Authorization", `Bearer ${TOKEN}`)
       .set("X-Request-Id", "req-123")
@@ -62,7 +82,11 @@ describe("MCP HTTP app", () => {
   });
 
   it("serves liveness and readiness without auth", async () => {
-    const app = createHttpApp({ db: okDb, token: TOKEN, log: memoryLogger().log });
+    const app = createHttpApp({
+      db: okDb,
+      token: TOKEN,
+      log: memoryLogger().log,
+    });
     await request(app).get("/health").expect(200, { ok: true });
     await request(app).get("/health/ready").expect(200, { ok: true, db: true });
   });

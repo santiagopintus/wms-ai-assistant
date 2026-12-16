@@ -1,5 +1,8 @@
 import type { ToolSet } from "ai";
-import { experimental_createMCPClient as createMCPClient, type experimental_MCPClient as MCPClient } from "@ai-sdk/mcp";
+import {
+  experimental_createMCPClient as createMCPClient,
+  type experimental_MCPClient as MCPClient,
+} from "@ai-sdk/mcp";
 import { errorFields, logger as rootLogger, type Logger } from "./log.js";
 
 /** The MCP server could not be reached (down, cold start, bad URL, auth). */
@@ -19,7 +22,9 @@ export interface McpConfig {
   attempts: number;
 }
 
-export function mcpConfigFromEnv(env: NodeJS.ProcessEnv = process.env): McpConfig {
+export function mcpConfigFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): McpConfig {
   return {
     url: env.MCP_SERVER_URL ?? "http://localhost:4100/mcp",
     token: env.MCP_AUTH_TOKEN,
@@ -28,7 +33,11 @@ export function mcpConfigFromEnv(env: NodeJS.ProcessEnv = process.env): McpConfi
   };
 }
 
-function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout: () => void): Promise<T> {
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  onTimeout: () => void,
+): Promise<T> {
   let timer: NodeJS.Timeout;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
@@ -70,12 +79,19 @@ export async function connectMcp(
       () => {},
     );
     try {
-      return await withTimeout(connecting, config.timeoutMs, () => (late = true));
+      return await withTimeout(
+        connecting,
+        config.timeoutMs,
+        () => (late = true),
+      );
     } catch (error) {
       lastError = error;
     }
   }
-  throw new McpUnavailableError(`Could not connect to MCP server at ${config.url}`, { cause: lastError });
+  throw new McpUnavailableError(
+    `Could not connect to MCP server at ${config.url}`,
+    { cause: lastError },
+  );
 }
 
 /**
@@ -83,7 +99,10 @@ export async function connectMcp(
  * text summary each tool returns; the full `structuredContent` stays in the
  * tool result that is streamed to the UI, so large tables don't cost tokens.
  */
-export async function getMcpTools(client: MCPClient, log: Logger = rootLogger): Promise<ToolSet> {
+export async function getMcpTools(
+  client: MCPClient,
+  log: Logger = rootLogger,
+): Promise<ToolSet> {
   // @ai-sdk/mcp pins its own provider-utils copy, so its Tool type is nominally
   // different from the one `ai` expects; the runtime shape is identical.
   const tools = (await client.tools()) as unknown as ToolSet;
@@ -96,25 +115,36 @@ export async function getMcpTools(client: MCPClient, log: Logger = rootLogger): 
         const start = performance.now();
         const durationMs = () => Math.round(performance.now() - start);
         try {
-          const output = (await execute(input, options)) as { isError?: boolean };
+          const output = (await execute(input, options)) as {
+            isError?: boolean;
+          };
           const fields = { tool: name, durationMs: durationMs() };
           if (output?.isError) log.warn("tool call returned an error", fields);
           else log.info("tool call", fields);
           return output;
         } catch (error) {
-          log.error("tool call failed", { tool: name, durationMs: durationMs(), ...errorFields(error) });
+          log.error("tool call failed", {
+            tool: name,
+            durationMs: durationMs(),
+            ...errorFields(error),
+          });
           throw error;
         }
       };
     }
     t.toModelOutput = (output: unknown) => {
-      const r = output as { isError?: boolean; content?: { type: string; text?: string }[] };
+      const r = output as {
+        isError?: boolean;
+        content?: { type: string; text?: string }[];
+      };
       const text =
         (r.content ?? [])
           .filter((c) => c.type === "text" && c.text)
           .map((c) => c.text)
           .join("\n") || "(no output)";
-      return r.isError ? { type: "error-text", value: text } : { type: "text", value: text };
+      return r.isError
+        ? { type: "error-text", value: text }
+        : { type: "text", value: text };
     };
   }
   return tools;

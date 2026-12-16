@@ -15,7 +15,8 @@ import { CASES } from "./cases.js";
 const minPassRate = Number(process.env.EVAL_MIN_PASS_RATE ?? 0.85);
 
 async function main() {
-  if (!process.env.GROQ_API_KEY) throw new Error("GROQ_API_KEY is required for evals");
+  if (!process.env.GROQ_API_KEY)
+    throw new Error("GROQ_API_KEY is required for evals");
   const client = await connectMcp();
   const tools = await getMcpTools(client);
   let passed = 0;
@@ -36,21 +37,27 @@ async function main() {
         const call = result.steps[0]?.toolCalls[0];
         const args = (call?.input ?? {}) as Record<string, unknown>;
         if (!call) verdict = "FAIL no tool call";
-        else if (call.toolName !== c.tool) verdict = `FAIL called ${call.toolName}`;
-        else if (c.args && !c.args(args)) verdict = `FAIL args ${JSON.stringify(args)}`;
+        else if (call.toolName !== c.tool)
+          verdict = `FAIL called ${call.toolName}`;
+        else if (c.args && !c.args(args))
+          verdict = `FAIL args ${JSON.stringify(args)}`;
         else verdict = "pass";
       } catch (error) {
         verdict = `FAIL error ${(error as Error).message}`;
       }
       if (verdict === "pass") passed++;
-      console.log(`${verdict === "pass" ? "✓" : "✗"} [${c.tool}] ${c.question}  (${Date.now() - started}ms)${verdict === "pass" ? "" : `\n    ${verdict}`}`);
+      console.log(
+        `${verdict === "pass" ? "✓" : "✗"} [${c.tool}] ${c.question}  (${Date.now() - started}ms)${verdict === "pass" ? "" : `\n    ${verdict}`}`,
+      );
     }
   } finally {
     await client.close();
   }
 
   const rate = passed / CASES.length;
-  console.log(`\n${passed}/${CASES.length} passed (${(rate * 100).toFixed(0)}%, minimum ${(minPassRate * 100).toFixed(0)}%)`);
+  console.log(
+    `\n${passed}/${CASES.length} passed (${(rate * 100).toFixed(0)}%, minimum ${(minPassRate * 100).toFixed(0)}%)`,
+  );
   if (rate < minPassRate) process.exit(1);
 }
 

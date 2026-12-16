@@ -58,17 +58,17 @@ a glance.
 
 ## 3. Tech stack
 
-| Layer | Technology | Notes |
-| --- | --- | --- |
-| Frontend framework | Next.js (App Router) | `apps/web` |
-| Language | TypeScript | both apps |
-| UI & styles | Tailwind CSS + shadcn/ui | manually configured (no interactive CLI) |
-| i18n | `next-intl` | ES/EN, already scaffolded; not the focus of this pivot |
-| Backend framework | Express | `apps/backend` |
-| AI inference | Groq Cloud via `@ai-sdk/groq` + Vercel AI SDK (`ai`) | backend-only, with tool/function calling |
-| Database | Supabase (Postgres) | warehouse schema: products, inventory, orders |
-| Charts | **D3.js** (not Recharts) | per project decision |
-| Monorepo | npm workspaces | `apps/web`, `apps/backend` |
+| Layer              | Technology                                           | Notes                                                  |
+| ------------------ | ---------------------------------------------------- | ------------------------------------------------------ |
+| Frontend framework | Next.js (App Router)                                 | `apps/web`                                             |
+| Language           | TypeScript                                           | both apps                                              |
+| UI & styles        | Tailwind CSS + shadcn/ui                             | manually configured (no interactive CLI)               |
+| i18n               | `next-intl`                                          | ES/EN, already scaffolded; not the focus of this pivot |
+| Backend framework  | Express                                              | `apps/backend`                                         |
+| AI inference       | Groq Cloud via `@ai-sdk/groq` + Vercel AI SDK (`ai`) | backend-only, with tool/function calling               |
+| Database           | Supabase (Postgres)                                  | warehouse schema: products, inventory, orders          |
+| Charts             | **D3.js** (not Recharts)                             | per project decision                                   |
+| Monorepo           | npm workspaces                                       | `apps/web`, `apps/backend`                             |
 
 ## 4. Data model (planned)
 

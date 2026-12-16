@@ -16,13 +16,26 @@ export interface Logger {
 type Level = "info" | "warn" | "error";
 
 export function errorFields(error: unknown): LogFields {
-  if (error instanceof Error) return { err: { name: error.name, message: error.message } };
+  if (error instanceof Error)
+    return { err: { name: error.name, message: error.message } };
   return { err: { message: String(error) } };
 }
 
-export function createLogger(base: LogFields = {}, write: (level: Level, line: string) => void = defaultWrite): Logger {
+export function createLogger(
+  base: LogFields = {},
+  write: (level: Level, line: string) => void = defaultWrite,
+): Logger {
   const emit = (level: Level, msg: string, fields?: LogFields) =>
-    write(level, JSON.stringify({ time: new Date().toISOString(), level, msg, ...base, ...fields }));
+    write(
+      level,
+      JSON.stringify({
+        time: new Date().toISOString(),
+        level,
+        msg,
+        ...base,
+        ...fields,
+      }),
+    );
   return {
     info: (msg, fields) => emit("info", msg, fields),
     warn: (msg, fields) => emit("warn", msg, fields),
@@ -41,6 +54,8 @@ export const logger = createLogger({ service: "mcp-server" });
 /** Collects log entries in memory; for tests. */
 export function memoryLogger() {
   const entries: ({ level: Level; msg: string } & LogFields)[] = [];
-  const log = createLogger({}, (_level, line) => entries.push(JSON.parse(line)));
+  const log = createLogger({}, (_level, line) =>
+    entries.push(JSON.parse(line)),
+  );
   return { log, entries };
 }

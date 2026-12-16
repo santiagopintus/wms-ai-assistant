@@ -37,17 +37,17 @@ Try things like:
 
 ## Tech stack
 
-| Layer | Technology |
-| --- | --- |
-| Frontend | Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui |
-| i18n | next-intl (English / Spanish) |
-| Data fetching | TanStack Query + TanStack Table |
-| Backend | Express, TypeScript |
-| AI inference | Groq Cloud (Llama 3.x) via `@ai-sdk/groq` + Vercel AI SDK |
-| Database | Supabase (Postgres) |
-| Charts | D3.js |
-| Monorepo | npm workspaces (`apps/web`, `apps/backend`) |
-| Testing | Jest |
+| Layer         | Technology                                                |
+| ------------- | --------------------------------------------------------- |
+| Frontend      | Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui |
+| i18n          | next-intl (English / Spanish)                             |
+| Data fetching | TanStack Query + TanStack Table                           |
+| Backend       | Express, TypeScript                                       |
+| AI inference  | Groq Cloud (Llama 3.x) via `@ai-sdk/groq` + Vercel AI SDK |
+| Database      | Supabase (Postgres)                                       |
+| Charts        | D3.js                                                     |
+| Monorepo      | npm workspaces (`apps/web`, `apps/backend`)               |
+| Testing       | Jest                                                      |
 
 ## Architecture
 

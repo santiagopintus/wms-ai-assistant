@@ -12,7 +12,12 @@ import { createChatHandler } from "./stream.js";
 // (same tool name/shape as apps/mcp-server) <-> real MCP client <-> streamText
 // with a scripted model. No network, database, or Groq key needed.
 
-const PRODUCT = { sku: "SKU-1001", name: "Hammer", quantityOnHand: 4, reorderThreshold: 10 };
+const PRODUCT = {
+  sku: "SKU-1001",
+  name: "Hammer",
+  quantityOnHand: 4,
+  reorderThreshold: 10,
+};
 
 async function fakeMcpClient() {
   const server = new McpServer({ name: "fake-wms", version: "0.0.0" });
@@ -21,10 +26,20 @@ async function fakeMcpClient() {
     {
       description: "Look up stock for a SKU",
       inputSchema: { sku: z.string() },
-      outputSchema: { found: z.boolean(), product: z.object({ sku: z.string(), name: z.string(), quantityOnHand: z.number(), reorderThreshold: z.number() }) },
+      outputSchema: {
+        found: z.boolean(),
+        product: z.object({
+          sku: z.string(),
+          name: z.string(),
+          quantityOnHand: z.number(),
+          reorderThreshold: z.number(),
+        }),
+      },
     },
     async () => ({
-      content: [{ type: "text" as const, text: "Hammer (SKU-1001): 4 on hand." }],
+      content: [
+        { type: "text" as const, text: "Hammer (SKU-1001): 4 on hand." },
+      ],
       structuredContent: { found: true, product: PRODUCT },
     }),
   );
@@ -44,7 +59,12 @@ function scriptedModel() {
         step === 1
           ? [
               { type: "stream-start", warnings: [] },
-              { type: "tool-call", toolCallId: "c1", toolName: "get_stock", input: JSON.stringify({ sku: "SKU-1001" }) },
+              {
+                type: "tool-call",
+                toolCallId: "c1",
+                toolName: "get_stock",
+                input: JSON.stringify({ sku: "SKU-1001" }),
+              },
               { type: "finish", finishReason: "tool-calls", usage },
             ]
           : [
@@ -59,7 +79,15 @@ function scriptedModel() {
   });
 }
 
-const body = { messages: [{ id: "1", role: "user", parts: [{ type: "text", text: "stock for SKU-1001?" }] }] };
+const body = {
+  messages: [
+    {
+      id: "1",
+      role: "user",
+      parts: [{ type: "text", text: "stock for SKU-1001?" }],
+    },
+  ],
+};
 
 function appWith(handler: ReturnType<typeof createChatHandler>) {
   const app = express();
@@ -73,7 +101,9 @@ describe("POST /api/chat (MCP client)", () => {
     const model = scriptedModel();
     const client = await fakeMcpClient();
     const closeSpy = jest.spyOn(client, "close");
-    const res = await request(appWith(createChatHandler({ model, connect: async () => client })))
+    const res = await request(
+      appWith(createChatHandler({ model, connect: async () => client })),
+    )
       .post("/api/chat")
       .send(body)
       .expect(200);
@@ -94,7 +124,14 @@ describe("POST /api/chat (MCP client)", () => {
   it("returns 503 mcp_unavailable when the MCP server cannot be reached", async () => {
     const model = scriptedModel();
     const res = await request(
-      appWith(createChatHandler({ model, connect: async () => { throw new McpUnavailableError("down"); } })),
+      appWith(
+        createChatHandler({
+          model,
+          connect: async () => {
+            throw new McpUnavailableError("down");
+          },
+        }),
+      ),
     )
       .post("/api/chat")
       .send(body)
@@ -105,10 +142,14 @@ describe("POST /api/chat (MCP client)", () => {
 
   it("reports a model failure as a stream error without leaking details", async () => {
     const model = new MockLanguageModelV2({
-      doStream: async () => { throw new Error("groq exploded: secret-detail"); },
+      doStream: async () => {
+        throw new Error("groq exploded: secret-detail");
+      },
     });
     const client = await fakeMcpClient();
-    const res = await request(appWith(createChatHandler({ model, connect: async () => client })))
+    const res = await request(
+      appWith(createChatHandler({ model, connect: async () => client })),
+    )
       .post("/api/chat")
       .send(body)
       .expect(200);

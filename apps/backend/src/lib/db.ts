@@ -16,5 +16,8 @@ export const db = new Pool({
   user: requireEnv("SUPABASE_DB_USER"),
   password: requireEnv("SUPABASE_DB_PASS"),
   // Supabase requires TLS; a local/CI Postgres usually has none (SUPABASE_DB_SSL=false).
-  ssl: process.env.SUPABASE_DB_SSL === "false" ? false : { rejectUnauthorized: false },
+  ssl:
+    process.env.SUPABASE_DB_SSL === "false"
+      ? false
+      : { rejectUnauthorized: false },
 });

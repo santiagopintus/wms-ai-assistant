@@ -3,15 +3,15 @@
 A [Model Context Protocol](https://modelcontextprotocol.io) server exposing the
 warehouse database as typed, read-only tools, plus a resource and a prompt.
 
-| Kind | Name | Purpose |
-| --- | --- | --- |
-| tool | `get_stock` | Stock for one SKU |
-| tool | `get_all_stock` | Full inventory |
-| tool | `get_top_selling_products` | Best sellers over N days |
-| tool | `get_low_stock_items` | Items at/below reorder threshold |
-| tool | `get_stock_history` | Daily sales + *estimated* stock level (no stock ledger exists, so it is reconstructed from sales) |
-| resource | `wms://catalog`, `wms://product/{sku}` | Categories/locations; one product |
-| prompt | `weekly_restock_review` | Guided restock analysis |
+| Kind     | Name                                   | Purpose                                                                                           |
+| -------- | -------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| tool     | `get_stock`                            | Stock for one SKU                                                                                 |
+| tool     | `get_all_stock`                        | Full inventory                                                                                    |
+| tool     | `get_top_selling_products`             | Best sellers over N days                                                                          |
+| tool     | `get_low_stock_items`                  | Items at/below reorder threshold                                                                  |
+| tool     | `get_stock_history`                    | Daily sales + _estimated_ stock level (no stock ledger exists, so it is reconstructed from sales) |
+| resource | `wms://catalog`, `wms://product/{sku}` | Categories/locations; one product                                                                 |
+| prompt   | `weekly_restock_review`                | Guided restock analysis                                                                           |
 
 Every tool has an `outputSchema` and returns `structuredContent` (for rich UIs)
 plus a short text summary (for the model), and is annotated `readOnlyHint`.
@@ -48,7 +48,11 @@ npm test -w mcp-server
     "wms": {
       "command": "npx",
       "args": ["tsx", "/abs/path/to/apps/mcp-server/src/stdio.ts"],
-      "env": { "SUPABASE_DB_HOST": "...", "SUPABASE_DB_USER": "...", "SUPABASE_DB_PASS": "..." }
+      "env": {
+        "SUPABASE_DB_HOST": "...",
+        "SUPABASE_DB_USER": "...",
+        "SUPABASE_DB_PASS": "..."
+      }
     }
   }
 }

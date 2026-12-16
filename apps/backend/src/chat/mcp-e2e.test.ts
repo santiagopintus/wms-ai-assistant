@@ -16,7 +16,13 @@ import { createChatHandler } from "./stream.js";
 
 const TOKEN = "test-token-0123456789";
 
-const LOW_ROW = { sku: "SKU-1018", name: "Hard Hat", category: "Safety", quantity_on_hand: 0, reorder_threshold: 15 };
+const LOW_ROW = {
+  sku: "SKU-1018",
+  name: "Hard Hat",
+  category: "Safety",
+  quantity_on_hand: 0,
+  reorder_threshold: 15,
+};
 
 function fakeDb(fail = false): Queryable {
   return {
@@ -37,11 +43,18 @@ async function startMcp(db: Queryable, log?: Logger): Promise<string> {
 }
 
 afterEach(async () => {
-  await Promise.all(servers.map((s) => new Promise((resolve) => s.close(resolve))));
+  await Promise.all(
+    servers.map((s) => new Promise((resolve) => s.close(resolve))),
+  );
   servers = [];
 });
 
-const config = (url: string, token = TOKEN): McpConfig => ({ url, token, timeoutMs: 3000, attempts: 1 });
+const config = (url: string, token = TOKEN): McpConfig => ({
+  url,
+  token,
+  timeoutMs: 3000,
+  attempts: 1,
+});
 
 const usage = { inputTokens: 1, outputTokens: 1, totalTokens: 2 };
 
@@ -56,7 +69,12 @@ function scriptedModel() {
           ? [
               { type: "stream-start", warnings: [] },
               // Groq-style explicit null for an omitted optional.
-              { type: "tool-call", toolCallId: "c1", toolName: "get_low_stock_items", input: '{"thresholdOverride":null}' },
+              {
+                type: "tool-call",
+                toolCallId: "c1",
+                toolName: "get_low_stock_items",
+                input: '{"thresholdOverride":null}',
+              },
               { type: "finish", finishReason: "tool-calls", usage },
             ]
           : [
@@ -72,7 +90,13 @@ function scriptedModel() {
 }
 
 const body = {
-  messages: [{ id: "1", role: "user", parts: [{ type: "text", text: "what is below threshold?" }] }],
+  messages: [
+    {
+      id: "1",
+      role: "user",
+      parts: [{ type: "text", text: "what is below threshold?" }],
+    },
+  ],
 };
 
 function chatApp(handler: ReturnType<typeof createChatHandler>) {
@@ -110,17 +134,31 @@ describe("backend MCP client <-> apps/mcp-server over HTTP", () => {
   it("streams validated structuredContent to the UI and only the summary to the model", async () => {
     const url = await startMcp(fakeDb());
     const model = scriptedModel();
-    const res = await request(chatApp(createChatHandler({ model, connect: () => connectMcp(config(url)) })))
+    const res = await request(
+      chatApp(
+        createChatHandler({ model, connect: () => connectMcp(config(url)) }),
+      ),
+    )
       .post("/api/chat")
       .send(body)
       .expect(200);
 
-    const output = chunks(res.text).find((c) => c.type === "tool-output-available") as {
+    const output = chunks(res.text).find(
+      (c) => c.type === "tool-output-available",
+    ) as {
       output: { structuredContent: unknown; isError?: boolean };
     };
     expect(output.output.isError).toBeFalsy();
     expect(output.output.structuredContent).toEqual({
-      items: [{ sku: "SKU-1018", name: "Hard Hat", category: "Safety", quantityOnHand: 0, reorderThreshold: 15 }],
+      items: [
+        {
+          sku: "SKU-1018",
+          name: "Hard Hat",
+          category: "Safety",
+          quantityOnHand: 0,
+          reorderThreshold: 15,
+        },
+      ],
     });
     expect(res.text).toContain("Restock the hard hats.");
 
@@ -133,7 +171,12 @@ describe("backend MCP client <-> apps/mcp-server over HTTP", () => {
     const url = await startMcp(fakeDb());
     const model = scriptedModel();
     const res = await request(
-      chatApp(createChatHandler({ model, connect: () => connectMcp(config(url, "wrong-token-000000000")) })),
+      chatApp(
+        createChatHandler({
+          model,
+          connect: () => connectMcp(config(url, "wrong-token-000000000")),
+        }),
+      ),
     )
       .post("/api/chat")
       .send(body)
@@ -146,18 +189,26 @@ describe("backend MCP client <-> apps/mcp-server over HTTP", () => {
     const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
     const url = await startMcp(fakeDb(true));
     const model = scriptedModel();
-    const res = await request(chatApp(createChatHandler({ model, connect: () => connectMcp(config(url)) })))
+    const res = await request(
+      chatApp(
+        createChatHandler({ model, connect: () => connectMcp(config(url)) }),
+      ),
+    )
       .post("/api/chat")
       .send(body)
       .expect(200);
     errorSpy.mockRestore();
 
-    const output = chunks(res.text).find((c) => c.type === "tool-output-available") as {
+    const output = chunks(res.text).find(
+      (c) => c.type === "tool-output-available",
+    ) as {
       output: { isError?: boolean };
     };
     expect(output.output.isError).toBe(true);
     expect(res.text).not.toContain("db.internal");
-    expect(JSON.stringify(model.doStreamCalls[1].prompt)).toContain("database query did not complete");
+    expect(JSON.stringify(model.doStreamCalls[1].prompt)).toContain(
+      "database query did not complete",
+    );
     expect(res.text).toContain("Restock the hard hats.");
   });
 
@@ -171,10 +222,17 @@ describe("backend MCP client <-> apps/mcp-server over HTTP", () => {
       req.id = "turn-7";
       next();
     });
-    app.post("/api/chat", createChatHandler({ model, connect: (o) => connectMcp(config(url), o) }));
+    app.post(
+      "/api/chat",
+      createChatHandler({ model, connect: (o) => connectMcp(config(url), o) }),
+    );
     await request(app).post("/api/chat").send(body).expect(200);
     expect(entries).toContainEqual(
-      expect.objectContaining({ msg: "tool call", tool: "get_low_stock_items", requestId: "turn-7" }),
+      expect.objectContaining({
+        msg: "tool call",
+        tool: "get_low_stock_items",
+        requestId: "turn-7",
+      }),
     );
   });
 });

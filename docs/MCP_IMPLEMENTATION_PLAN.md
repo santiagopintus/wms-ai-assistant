@@ -44,16 +44,16 @@ herramientas tipadas y de solo lectura; el MCP solo tiene un rol de BD sin permi
 
 ## 2. Estado actual
 
-| Fase | Descripción | Estado |
-| --- | --- | --- |
-| 1 | Servidor MCP (`apps/mcp-server`) | ✅ |
-| 2 | Contratos compartidos | ✅ |
-| 3 | Backend como cliente MCP | ✅ |
-| 4 | UI generativa | ✅ (stretch de escritura pendiente) |
-| 5 | Calidad y pruebas | ✅ (evals: falta la primera corrida con Groq) |
-| 6 | Seguridad y observabilidad | ✅ (alertas de uptime: se configuran al desplegar, Fase 7) |
-| 7 | Despliegue a producción | ⬜ |
-| 8 | Cierre: documentación del MCP y borrado de este plan | ⬜ |
+| Fase | Descripción                                          | Estado                                                     |
+| ---- | ---------------------------------------------------- | ---------------------------------------------------------- |
+| 1    | Servidor MCP (`apps/mcp-server`)                     | ✅                                                         |
+| 2    | Contratos compartidos                                | ✅                                                         |
+| 3    | Backend como cliente MCP                             | ✅                                                         |
+| 4    | UI generativa                                        | ✅ (stretch de escritura pendiente)                        |
+| 5    | Calidad y pruebas                                    | ✅ (evals: falta la primera corrida con Groq)              |
+| 6    | Seguridad y observabilidad                           | ✅ (alertas de uptime: se configuran al desplegar, Fase 7) |
+| 7    | Despliegue a producción                              | ⬜                                                         |
+| 8    | Cierre: documentación del MCP y borrado de este plan | ⬜                                                         |
 
 ## Fase 1 — Servidor MCP ✅
 
@@ -108,13 +108,13 @@ Objetivo: una sola fuente de verdad para las formas de salida.
 - [x] Registro `tool → componente` en `components/generative/tool-result.tsx`, tipado contra `wms-contracts`;
       `structuredContent` se valida con `parseToolOutput` (`safeParse`) y si no cumple el contrato no se pinta:
 
-  | Tool | Componente |
-  | --- | --- |
-  | `get_stock` | `StockCard`: tarjeta con barra de nivel vs. umbral (`role="meter"`) |
+  | Tool                       | Componente                                                                       |
+  | -------------------------- | -------------------------------------------------------------------------------- |
+  | `get_stock`                | `StockCard`: tarjeta con barra de nivel vs. umbral (`role="meter"`)              |
   | `get_top_selling_products` | `TopSellersChart`: barras horizontales D3 (nombre sobre la barra: cabe en 280px) |
-  | `get_low_stock_items` | `LowStockTable`: `DataTable` compacta, más urgentes primero, badges de severidad |
-  | `get_all_stock` | `AllStockTable`: `DataTable` compacta, ordenable y con búsqueda |
-  | `get_stock_history` | `StockHistoryChart`: línea D3 con tooltip (puntero y flechas), badge "Estimado" |
+  | `get_low_stock_items`      | `LowStockTable`: `DataTable` compacta, más urgentes primero, badges de severidad |
+  | `get_all_stock`            | `AllStockTable`: `DataTable` compacta, ordenable y con búsqueda                  |
+  | `get_stock_history`        | `StockHistoryChart`: línea D3 con tooltip (puntero y flechas), badge "Estimado"  |
 
 - [x] Estados de carga (skeleton), vacío (SKU inexistente, sin ventas, nada bajo el umbral) y error con
       reintento (`regenerate`); el detalle técnico del error queda plegado en "Detalles".
@@ -192,11 +192,11 @@ Detalle permanente en [`docs/SECURITY.md`](SECURITY.md).
 - [ ] Smoke test post-despliegue: las 5 preguntas de ejemplo del README y una conexión desde Claude Desktop.
 - [ ] Plan de rollback: redeploy de la versión anterior de cada servicio; las migraciones de BD son aditivas.
 
-| Servicio | Variables |
-| --- | --- |
-| web | `NEXT_PUBLIC_BACKEND_URL` |
-| backend | `GROQ_API_KEY`, `MCP_SERVER_URL`, `MCP_AUTH_TOKEN`, `CORS_ORIGIN`, `PORT`, `NODE_ENV=production`, `TRUST_PROXY`, `SUPABASE_DB_*` (rutas `/api/*`) |
-| mcp-server | `SUPABASE_DB_*` (rol `wms_mcp_ro`), `MCP_AUTH_TOKEN`, `MCP_PORT`, `MCP_ALLOWED_ORIGINS`, `TRUST_PROXY` |
+| Servicio   | Variables                                                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| web        | `NEXT_PUBLIC_BACKEND_URL`                                                                                                                         |
+| backend    | `GROQ_API_KEY`, `MCP_SERVER_URL`, `MCP_AUTH_TOKEN`, `CORS_ORIGIN`, `PORT`, `NODE_ENV=production`, `TRUST_PROXY`, `SUPABASE_DB_*` (rutas `/api/*`) |
+| mcp-server | `SUPABASE_DB_*` (rol `wms_mcp_ro`), `MCP_AUTH_TOKEN`, `MCP_PORT`, `MCP_ALLOWED_ORIGINS`, `TRUST_PROXY`                                            |
 
 ## Fase 8 — Cierre (último paso)
 
@@ -212,13 +212,13 @@ Cuando todas las fases anteriores estén completas y desplegadas:
 
 ## 9. Riesgos
 
-| Riesgo | Mitigación |
-| --- | --- |
-| API MCP del AI SDK distinta a lo esperado | Verificar en `node_modules` antes de la Fase 3 |
-| Llama/GPT-OSS envían `null` o argumentos inválidos | Schemas `nullish()`, validación zod, evals (Fase 5) |
-| Cold start del MCP rompe la experiencia | Aviso en UI + instancia caliente |
-| Datos de herramientas con instrucciones maliciosas | Tools solo lectura, rol de BD mínimo, sin SQL libre |
-| Historial de stock engañoso | Etiquetar "estimado" en tool y UI; ledger real como mejora futura |
+| Riesgo                                             | Mitigación                                                        |
+| -------------------------------------------------- | ----------------------------------------------------------------- |
+| API MCP del AI SDK distinta a lo esperado          | Verificar en `node_modules` antes de la Fase 3                    |
+| Llama/GPT-OSS envían `null` o argumentos inválidos | Schemas `nullish()`, validación zod, evals (Fase 5)               |
+| Cold start del MCP rompe la experiencia            | Aviso en UI + instancia caliente                                  |
+| Datos de herramientas con instrucciones maliciosas | Tools solo lectura, rol de BD mínimo, sin SQL libre               |
+| Historial de stock engañoso                        | Etiquetar "estimado" en tool y UI; ledger real como mejora futura |
 
 ## 10. Checklist final de producción
 

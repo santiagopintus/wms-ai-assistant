@@ -10,7 +10,17 @@ const customJestConfig = {
 };
 
 // d3 and next-intl ship ESM only; let next/jest's SWC transform compile them.
-const ESM_PACKAGES = ['d3', 'd3-[^/]+', 'internmap', 'delaunator', 'robust-predicates', 'next-intl', 'use-intl', '@formatjs/[^/]+', 'intl-messageformat'];
+const ESM_PACKAGES = [
+  'd3',
+  'd3-[^/]+',
+  'internmap',
+  'delaunator',
+  'robust-predicates',
+  'next-intl',
+  'use-intl',
+  '@formatjs/[^/]+',
+  'intl-messageformat',
+];
 
 export default async function config() {
   const resolved = await createJestConfig(customJestConfig)();
