@@ -105,9 +105,22 @@ The MCP server logs to stderr only, because in stdio mode stdout is the protocol
 | `GET <mcp-server>/health` | MCP process is up |
 | `GET <mcp-server>/health/ready` | MCP server can run `SELECT 1` as `wms_mcp_ro` |
 
-None of them need auth or reveal error details. Set up an uptime monitor (e.g. UptimeRobot or Better Stack, free
-tier) on `GET <backend>/health/ready` every 5 minutes, alerting by email after 2 consecutive failures: that one
-check covers backend → MCP → database. On free hosting tiers it also keeps both services warm.
+None of them need auth or reveal error details.
+
+### Keep-alive and uptime monitor (Render free tier)
+
+One scheduled `GET <backend>/health/ready` covers backend → MCP → database, so it both monitors the stack and keeps
+the two services awake. It does not check `MCP_AUTH_TOKEN`; only a real chat turn does.
+
+- **Interval: 10 minutes.** Render free services sleep after 15 minutes without traffic.
+- **Window: 11 hours a day**, cron `*/10 9-19 * * *` in the visitors' timezone. Free instance hours (750 per month)
+  are shared by every free service in the workspace: two services running 24/7 need about 1,490 and would be suspended
+  mid-month, while this window uses about 700. To ping 24/7, move one of the services to a paid instance.
+- **Scheduler:** [cron-job.org](https://cron-job.org) (free) or similar. Avoid GitHub Actions schedules, which often
+  run late enough for the services to fall asleep.
+- **Alerts:** email after 2 consecutive failures. The first ping of the day may fail while both services cold-start.
+
+Outside the window the app still works, but the first visit waits for a cold start.
 
 ## Dependencies
 
