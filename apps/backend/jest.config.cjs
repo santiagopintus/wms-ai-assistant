@@ -1,14 +1,14 @@
 /** @type {import('jest').Config} */
 module.exports = {
-  testEnvironment: "node",
-  testMatch: ["**/src/**/*.test.ts"],
+  testEnvironment: 'node',
+  testMatch: ['**/src/**/*.test.ts'],
   transform: {
-    "^.+\\.ts$": [
-      "ts-jest",
+    '^.+\\.ts$': [
+      'ts-jest',
       {
         tsconfig: {
-          module: "commonjs",
-          moduleResolution: "node",
+          module: 'commonjs',
+          moduleResolution: 'node',
         },
       },
     ],
@@ -18,6 +18,6 @@ module.exports = {
   // maps those back to the real files so ts-jest (running in CommonJS mode
   // for tests) can resolve them.
   moduleNameMapper: {
-    "^(\\.{1,2}/.*)\\.js$": "$1",
+    '^(\\.{1,2}/.*)\\.js$': '$1',
   },
 };

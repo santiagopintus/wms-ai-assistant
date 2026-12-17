@@ -1,4 +1,4 @@
-import type { Queryable } from "./lib/db.js";
+import type { Queryable } from './lib/db.js';
 
 export async function getStock(db: Queryable, sku: string) {
   const { rows } = await db.query<{
@@ -15,7 +15,7 @@ export async function getStock(db: Queryable, sku: string) {
      FROM products p
      LEFT JOIN inventory i ON i.product_id = p.id
      WHERE p.sku = $1`,
-    [sku],
+    [sku]
   );
   const row = rows[0];
   if (!row) return null;
@@ -30,9 +30,8 @@ export async function getStock(db: Queryable, sku: string) {
   };
 }
 
-export async function getAllStock(db: Queryable, sortBy: "quantity" | "name") {
-  const orderBy =
-    sortBy === "name" ? "p.name ASC" : "quantity_on_hand DESC NULLS LAST";
+export async function getAllStock(db: Queryable, sortBy: 'quantity' | 'name') {
+  const orderBy = sortBy === 'name' ? 'p.name ASC' : 'quantity_on_hand DESC NULLS LAST';
   const { rows } = await db.query<{
     sku: string;
     name: string;
@@ -46,7 +45,7 @@ export async function getAllStock(db: Queryable, sortBy: "quantity" | "name") {
      FROM products p
      LEFT JOIN inventory i ON i.product_id = p.id
      ORDER BY ${orderBy}
-     LIMIT 500`,
+     LIMIT 500`
   );
   return rows.map((r) => ({
     sku: r.sku,
@@ -58,11 +57,7 @@ export async function getAllStock(db: Queryable, sortBy: "quantity" | "name") {
   }));
 }
 
-export async function getTopSellingProducts(
-  db: Queryable,
-  n: number,
-  periodDays: number,
-) {
+export async function getTopSellingProducts(db: Queryable, n: number, periodDays: number) {
   const { rows } = await db.query<{
     sku: string;
     name: string;
@@ -80,7 +75,7 @@ export async function getTopSellingProducts(
      GROUP BY p.sku, p.name, p.category
      ORDER BY units_sold DESC
      LIMIT $2`,
-    [periodDays, n],
+    [periodDays, n]
   );
   return rows.map((r) => ({
     sku: r.sku,
@@ -91,10 +86,7 @@ export async function getTopSellingProducts(
   }));
 }
 
-export async function getLowStockItems(
-  db: Queryable,
-  thresholdOverride?: number,
-) {
+export async function getLowStockItems(db: Queryable, thresholdOverride?: number) {
   const { rows } = await db.query<{
     sku: string;
     name: string;
@@ -108,7 +100,7 @@ export async function getLowStockItems(
      WHERE COALESCE(i.quantity_on_hand, 0) <= COALESCE($1, p.reorder_threshold)
      ORDER BY COALESCE(i.quantity_on_hand, 0) ASC
      LIMIT 500`,
-    [thresholdOverride ?? null],
+    [thresholdOverride ?? null]
   );
   return rows.map((r) => ({
     sku: r.sku,
@@ -124,11 +116,7 @@ export async function getLowStockItems(
  * from today's quantity and adding back each day's units sold. Restocks are
  * not recorded, so this is an estimate (and the tool says so).
  */
-export async function getStockHistory(
-  db: Queryable,
-  sku: string,
-  days: number,
-) {
+export async function getStockHistory(db: Queryable, sku: string, days: number) {
   const current = await getStock(db, sku);
   if (!current) return null;
 
@@ -145,7 +133,7 @@ export async function getStockHistory(
           AND oi.product_id = (SELECT id FROM products WHERE sku = $1)
      GROUP BY d.day
      ORDER BY d.day`,
-    [sku, days],
+    [sku, days]
   );
 
   // Walk newest -> oldest: level at end of day D = current + sales after D.
@@ -170,11 +158,11 @@ export async function getStockHistory(
 export async function getCatalog(db: Queryable) {
   const [cats, locs] = await Promise.all([
     db.query<{ category: string; products: string }>(
-      `SELECT category, COUNT(*) AS products FROM products GROUP BY category ORDER BY category`,
+      `SELECT category, COUNT(*) AS products FROM products GROUP BY category ORDER BY category`
     ),
     db.query<{ warehouse_location: string }>(
       `SELECT DISTINCT warehouse_location FROM inventory
-       WHERE warehouse_location IS NOT NULL ORDER BY 1`,
+       WHERE warehouse_location IS NOT NULL ORDER BY 1`
     ),
   ]);
   return {

@@ -15,9 +15,12 @@
     "lint": "npm run lint -w web",
     "dev:mcp": "npm run dev -w mcp-server",
     "test": "npm run test --workspaces --if-present",
-    "test:e2e": "npm run test:e2e -w web"
+    "test:e2e": "npm run test:e2e -w web",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "concurrently": "^9"
+    "concurrently": "^9",
+    "prettier": "3.10.3"
   }
 }

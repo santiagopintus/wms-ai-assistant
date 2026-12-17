@@ -1,14 +1,14 @@
-import type { Request, Response } from "express";
+import type { Request, Response } from 'express';
 import {
   streamText,
   convertToModelMessages,
   stepCountIs,
   type LanguageModel,
   type UIMessage,
-} from "ai";
-import { groq } from "../lib/groq.js";
-import { errorFields, logger } from "../lib/log.js";
-import { connectMcp, getMcpTools, McpUnavailableError } from "../lib/mcp.js";
+} from 'ai';
+import { groq } from '../lib/groq.js';
+import { errorFields, logger } from '../lib/log.js';
+import { connectMcp, getMcpTools, McpUnavailableError } from '../lib/mcp.js';
 
 export const SYSTEM_PROMPT = `You are a warehouse inventory copilot for a single admin user.
 You answer by calling the tools exposed by the warehouse MCP server — never
@@ -44,7 +44,7 @@ top 3 of those"), do not fetch the data again — apply the requested
 condition against the fields of the data you already have and reply with
 only the rows that satisfy it. If nothing matches, say so plainly.`;
 
-export type ChatErrorKind = "mcp_unavailable" | "model_error";
+export type ChatErrorKind = 'mcp_unavailable' | 'model_error';
 
 /** Tool-level failures never get here: they are streamed as tool results (isError). */
 export function classifyError(error: unknown): {
@@ -53,14 +53,13 @@ export function classifyError(error: unknown): {
 } {
   if (error instanceof McpUnavailableError) {
     return {
-      kind: "mcp_unavailable",
-      message:
-        "The warehouse data service is unavailable. Please try again shortly.",
+      kind: 'mcp_unavailable',
+      message: 'The warehouse data service is unavailable. Please try again shortly.',
     };
   }
   return {
-    kind: "model_error",
-    message: "The assistant failed to respond. Please try again.",
+    kind: 'model_error',
+    message: 'The assistant failed to respond. Please try again.',
   };
 }
 
@@ -75,21 +74,13 @@ export interface ChatDeps {
 }
 
 /** Shape check only; the AI SDK validates each message part when converting. */
-export function validateChatBody(
-  body: unknown,
-): { messages: UIMessage[] } | { error: string } {
+export function validateChatBody(body: unknown): { messages: UIMessage[] } | { error: string } {
   const messages = (body as { messages?: unknown } | undefined)?.messages;
   if (!Array.isArray(messages) || messages.length === 0)
-    return { error: "messages must be a non-empty array" };
-  if (messages.length > MAX_MESSAGES)
-    return { error: `too many messages (max ${MAX_MESSAGES})` };
-  if (
-    !messages.every(
-      (m) =>
-        m && typeof m === "object" && Array.isArray((m as UIMessage).parts),
-    )
-  ) {
-    return { error: "every message needs a parts array" };
+    return { error: 'messages must be a non-empty array' };
+  if (messages.length > MAX_MESSAGES) return { error: `too many messages (max ${MAX_MESSAGES})` };
+  if (!messages.every((m) => m && typeof m === 'object' && Array.isArray((m as UIMessage).parts))) {
+    return { error: 'every message needs a parts array' };
   }
   return { messages: messages as UIMessage[] };
 }
@@ -98,8 +89,8 @@ export function createChatHandler(deps: ChatDeps) {
   return async function chatStreamHandler(req: Request, res: Response) {
     const log = req.log ?? logger;
     const parsed = validateChatBody(req.body);
-    if ("error" in parsed) {
-      res.status(400).json({ error: "invalid_request", message: parsed.error });
+    if ('error' in parsed) {
+      res.status(400).json({ error: 'invalid_request', message: parsed.error });
       return;
     }
     const { messages } = parsed;
@@ -110,12 +101,12 @@ export function createChatHandler(deps: ChatDeps) {
       client = await deps.connect({ requestId: req.id });
       tools = await getMcpTools(client, log).catch(async (error) => {
         await client.close().catch(() => {});
-        throw new McpUnavailableError("Could not list MCP tools", {
+        throw new McpUnavailableError('Could not list MCP tools', {
           cause: error,
         });
       });
     } catch (error) {
-      log.error("mcp unavailable", errorFields(error));
+      log.error('mcp unavailable', errorFields(error));
       const { kind, message } = classifyError(error);
       res.status(503).json({ error: kind, message });
       return;
@@ -128,13 +119,11 @@ export function createChatHandler(deps: ChatDeps) {
       modelMessages = convertToModelMessages(messages);
     } catch (error) {
       close();
-      log.warn("invalid chat messages", errorFields(error));
-      res
-        .status(400)
-        .json({
-          error: "invalid_request",
-          message: "messages could not be read",
-        });
+      log.warn('invalid chat messages', errorFields(error));
+      res.status(400).json({
+        error: 'invalid_request',
+        message: 'messages could not be read',
+      });
       return;
     }
 
@@ -145,7 +134,7 @@ export function createChatHandler(deps: ChatDeps) {
       tools,
       stopWhen: stepCountIs(MAX_STEPS),
       onFinish: ({ steps, totalUsage, finishReason }) => {
-        log.info("chat turn finished", {
+        log.info('chat turn finished', {
           steps: steps.length,
           finishReason,
           inputTokens: totalUsage.inputTokens,
@@ -154,11 +143,11 @@ export function createChatHandler(deps: ChatDeps) {
         close();
       },
       onAbort: () => {
-        log.info("chat turn aborted by client");
+        log.info('chat turn aborted by client');
         close();
       },
       onError: ({ error }) => {
-        log.error("chat stream error", errorFields(error));
+        log.error('chat stream error', errorFields(error));
         close();
       },
     });
@@ -170,7 +159,7 @@ export function createChatHandler(deps: ChatDeps) {
 }
 
 /** Groq model id; the evals (evals/run.ts) use the same one. */
-export const CHAT_MODEL_ID = "openai/gpt-oss-120b";
+export const CHAT_MODEL_ID = 'openai/gpt-oss-120b';
 
 export const chatStreamHandler = createChatHandler({
   model: groq(CHAT_MODEL_ID),

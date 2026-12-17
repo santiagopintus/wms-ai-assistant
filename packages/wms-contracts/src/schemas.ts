@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 // Output contracts. Each tool returns an object (MCP structuredContent must
 // be an object, not a bare array), so lists are wrapped in `{ items }`.
@@ -29,7 +29,7 @@ export const topSellersResult = z.object({
       category: z.string(),
       unitsSold: z.number(),
       revenue: z.number(),
-    }),
+    })
   ),
 });
 
@@ -41,7 +41,7 @@ export const lowStockResult = z.object({
       category: z.string(),
       quantityOnHand: z.number(),
       reorderThreshold: z.number(),
-    }),
+    })
   ),
 });
 
@@ -55,7 +55,7 @@ export const stockHistoryResult = z.object({
       date: z.string(),
       unitsSold: z.number(),
       estimatedQuantity: z.number(),
-    }),
+    })
   ),
 });
 
@@ -91,8 +91,5 @@ export function isToolName(name: string): name is ToolName {
 
 /** Validate an MCP tool's structuredContent; returns a zod SafeParse result, or null for unknown tools. */
 export function parseToolOutput<K extends ToolName>(name: K, data: unknown) {
-  return toolOutputSchemas[name].safeParse(data) as z.SafeParseReturnType<
-    unknown,
-    ToolOutputs[K]
-  >;
+  return toolOutputSchemas[name].safeParse(data) as z.SafeParseReturnType<unknown, ToolOutputs[K]>;
 }

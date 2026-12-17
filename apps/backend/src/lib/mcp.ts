@@ -1,15 +1,15 @@
-import type { ToolSet } from "ai";
+import type { ToolSet } from 'ai';
 import {
   experimental_createMCPClient as createMCPClient,
   type experimental_MCPClient as MCPClient,
-} from "@ai-sdk/mcp";
-import { errorFields, logger as rootLogger, type Logger } from "./log.js";
+} from '@ai-sdk/mcp';
+import { errorFields, logger as rootLogger, type Logger } from './log.js';
 
 /** The MCP server could not be reached (down, cold start, bad URL, auth). */
 export class McpUnavailableError extends Error {
   constructor(message: string, options?: { cause?: unknown }) {
     super(message, options);
-    this.name = "McpUnavailableError";
+    this.name = 'McpUnavailableError';
   }
 }
 
@@ -22,22 +22,16 @@ export interface McpConfig {
   attempts: number;
 }
 
-export function mcpConfigFromEnv(
-  env: NodeJS.ProcessEnv = process.env,
-): McpConfig {
+export function mcpConfigFromEnv(env: NodeJS.ProcessEnv = process.env): McpConfig {
   return {
-    url: env.MCP_SERVER_URL ?? "http://localhost:4100/mcp",
+    url: env.MCP_SERVER_URL ?? 'http://localhost:4100/mcp',
     token: env.MCP_AUTH_TOKEN,
     timeoutMs: Number(env.MCP_CONNECT_TIMEOUT_MS) || 15_000,
     attempts: Number(env.MCP_CONNECT_ATTEMPTS) || 2,
   };
 }
 
-function withTimeout<T>(
-  promise: Promise<T>,
-  ms: number,
-  onTimeout: () => void,
-): Promise<T> {
+function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout: () => void): Promise<T> {
   let timer: NodeJS.Timeout;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
@@ -55,43 +49,38 @@ function withTimeout<T>(
  */
 export async function connectMcp(
   config: McpConfig = mcpConfigFromEnv(),
-  { requestId }: { requestId?: string } = {},
+  { requestId }: { requestId?: string } = {}
 ): Promise<MCPClient> {
   const headers: Record<string, string> = {};
   if (config.token) headers.Authorization = `Bearer ${config.token}`;
   // Lets the MCP server's logs be joined with ours for one chat turn.
-  if (requestId) headers["X-Request-Id"] = requestId;
+  if (requestId) headers['X-Request-Id'] = requestId;
   let lastError: unknown;
   for (let attempt = 1; attempt <= config.attempts; attempt++) {
     // Close a client that finishes connecting after we have already timed out.
     let late = false;
     const connecting = createMCPClient({
-      name: "wms-backend",
+      name: 'wms-backend',
       transport: {
-        type: "http",
+        type: 'http',
         url: config.url,
         headers,
-        redirect: "error",
+        redirect: 'error',
       },
     });
     connecting.then(
       (c) => late && void c.close().catch(() => {}),
-      () => {},
+      () => {}
     );
     try {
-      return await withTimeout(
-        connecting,
-        config.timeoutMs,
-        () => (late = true),
-      );
+      return await withTimeout(connecting, config.timeoutMs, () => (late = true));
     } catch (error) {
       lastError = error;
     }
   }
-  throw new McpUnavailableError(
-    `Could not connect to MCP server at ${config.url}`,
-    { cause: lastError },
-  );
+  throw new McpUnavailableError(`Could not connect to MCP server at ${config.url}`, {
+    cause: lastError,
+  });
 }
 
 /**
@@ -99,10 +88,7 @@ export async function connectMcp(
  * text summary each tool returns; the full `structuredContent` stays in the
  * tool result that is streamed to the UI, so large tables don't cost tokens.
  */
-export async function getMcpTools(
-  client: MCPClient,
-  log: Logger = rootLogger,
-): Promise<ToolSet> {
+export async function getMcpTools(client: MCPClient, log: Logger = rootLogger): Promise<ToolSet> {
   // @ai-sdk/mcp pins its own provider-utils copy, so its Tool type is nominally
   // different from the one `ai` expects; the runtime shape is identical.
   const tools = (await client.tools()) as unknown as ToolSet;
@@ -119,11 +105,11 @@ export async function getMcpTools(
             isError?: boolean;
           };
           const fields = { tool: name, durationMs: durationMs() };
-          if (output?.isError) log.warn("tool call returned an error", fields);
-          else log.info("tool call", fields);
+          if (output?.isError) log.warn('tool call returned an error', fields);
+          else log.info('tool call', fields);
           return output;
         } catch (error) {
-          log.error("tool call failed", {
+          log.error('tool call failed', {
             tool: name,
             durationMs: durationMs(),
             ...errorFields(error),
@@ -139,12 +125,10 @@ export async function getMcpTools(
       };
       const text =
         (r.content ?? [])
-          .filter((c) => c.type === "text" && c.text)
+          .filter((c) => c.type === 'text' && c.text)
           .map((c) => c.text)
-          .join("\n") || "(no output)";
-      return r.isError
-        ? { type: "error-text", value: text }
-        : { type: "text", value: text };
+          .join('\n') || '(no output)';
+      return r.isError ? { type: 'error-text', value: text } : { type: 'text', value: text };
     };
   }
   return tools;

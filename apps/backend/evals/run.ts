@@ -1,9 +1,9 @@
-import "dotenv/config";
-import { generateText, stepCountIs } from "ai";
-import { groq } from "../src/lib/groq.js";
-import { connectMcp, getMcpTools } from "../src/lib/mcp.js";
-import { CHAT_MODEL_ID, SYSTEM_PROMPT } from "../src/chat/stream.js";
-import { CASES } from "./cases.js";
+import 'dotenv/config';
+import { generateText, stepCountIs } from 'ai';
+import { groq } from '../src/lib/groq.js';
+import { connectMcp, getMcpTools } from '../src/lib/mcp.js';
+import { CHAT_MODEL_ID, SYSTEM_PROMPT } from '../src/chat/stream.js';
+import { CASES } from './cases.js';
 
 // Manual, pre-release check against the real model and a running MCP server
 // (MCP_SERVER_URL / MCP_AUTH_TOKEN / GROQ_API_KEY from .env). Not part of CI:
@@ -15,8 +15,7 @@ import { CASES } from "./cases.js";
 const minPassRate = Number(process.env.EVAL_MIN_PASS_RATE ?? 0.85);
 
 async function main() {
-  if (!process.env.GROQ_API_KEY)
-    throw new Error("GROQ_API_KEY is required for evals");
+  if (!process.env.GROQ_API_KEY) throw new Error('GROQ_API_KEY is required for evals');
   const client = await connectMcp();
   const tools = await getMcpTools(client);
   let passed = 0;
@@ -36,18 +35,16 @@ async function main() {
         });
         const call = result.steps[0]?.toolCalls[0];
         const args = (call?.input ?? {}) as Record<string, unknown>;
-        if (!call) verdict = "FAIL no tool call";
-        else if (call.toolName !== c.tool)
-          verdict = `FAIL called ${call.toolName}`;
-        else if (c.args && !c.args(args))
-          verdict = `FAIL args ${JSON.stringify(args)}`;
-        else verdict = "pass";
+        if (!call) verdict = 'FAIL no tool call';
+        else if (call.toolName !== c.tool) verdict = `FAIL called ${call.toolName}`;
+        else if (c.args && !c.args(args)) verdict = `FAIL args ${JSON.stringify(args)}`;
+        else verdict = 'pass';
       } catch (error) {
         verdict = `FAIL error ${(error as Error).message}`;
       }
-      if (verdict === "pass") passed++;
+      if (verdict === 'pass') passed++;
       console.log(
-        `${verdict === "pass" ? "✓" : "✗"} [${c.tool}] ${c.question}  (${Date.now() - started}ms)${verdict === "pass" ? "" : `\n    ${verdict}`}`,
+        `${verdict === 'pass' ? '✓' : '✗'} [${c.tool}] ${c.question}  (${Date.now() - started}ms)${verdict === 'pass' ? '' : `\n    ${verdict}`}`
       );
     }
   } finally {
@@ -56,7 +53,7 @@ async function main() {
 
   const rate = passed / CASES.length;
   console.log(
-    `\n${passed}/${CASES.length} passed (${(rate * 100).toFixed(0)}%, minimum ${(minPassRate * 100).toFixed(0)}%)`,
+    `\n${passed}/${CASES.length} passed (${(rate * 100).toFixed(0)}%, minimum ${(minPassRate * 100).toFixed(0)}%)`
   );
   if (rate < minPassRate) process.exit(1);
 }

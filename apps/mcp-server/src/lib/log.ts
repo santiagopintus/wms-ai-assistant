@@ -13,17 +13,16 @@ export interface Logger {
   child(fields: LogFields): Logger;
 }
 
-type Level = "info" | "warn" | "error";
+type Level = 'info' | 'warn' | 'error';
 
 export function errorFields(error: unknown): LogFields {
-  if (error instanceof Error)
-    return { err: { name: error.name, message: error.message } };
+  if (error instanceof Error) return { err: { name: error.name, message: error.message } };
   return { err: { message: String(error) } };
 }
 
 export function createLogger(
   base: LogFields = {},
-  write: (level: Level, line: string) => void = defaultWrite,
+  write: (level: Level, line: string) => void = defaultWrite
 ): Logger {
   const emit = (level: Level, msg: string, fields?: LogFields) =>
     write(
@@ -34,28 +33,26 @@ export function createLogger(
         msg,
         ...base,
         ...fields,
-      }),
+      })
     );
   return {
-    info: (msg, fields) => emit("info", msg, fields),
-    warn: (msg, fields) => emit("warn", msg, fields),
-    error: (msg, fields) => emit("error", msg, fields),
+    info: (msg, fields) => emit('info', msg, fields),
+    warn: (msg, fields) => emit('warn', msg, fields),
+    error: (msg, fields) => emit('error', msg, fields),
     child: (fields) => createLogger({ ...base, ...fields }, write),
   };
 }
 
 function defaultWrite(_level: Level, line: string) {
-  if (process.env.NODE_ENV === "test") return;
-  process.stderr.write(line + "\n");
+  if (process.env.NODE_ENV === 'test') return;
+  process.stderr.write(line + '\n');
 }
 
-export const logger = createLogger({ service: "mcp-server" });
+export const logger = createLogger({ service: 'mcp-server' });
 
 /** Collects log entries in memory; for tests. */
 export function memoryLogger() {
   const entries: ({ level: Level; msg: string } & LogFields)[] = [];
-  const log = createLogger({}, (_level, line) =>
-    entries.push(JSON.parse(line)),
-  );
+  const log = createLogger({}, (_level, line) => entries.push(JSON.parse(line)));
   return { log, entries };
 }
