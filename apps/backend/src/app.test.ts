@@ -1,7 +1,7 @@
 import { Router, type RequestHandler } from 'express';
 import request from 'supertest';
 import { appConfigFromEnv, createApp, type AppConfig } from './app.js';
-import { MAX_MESSAGES, validateChatBody } from './chat/stream.js';
+import { validateChatBody } from './chat/stream.js';
 
 // HTTP hardening of the backend: CORS, body size, rate limits, health probes
 // and request ids. The chat turn itself is covered in chat/*.test.ts.
@@ -115,12 +115,6 @@ describe('validateChatBody', () => {
     [{ messages: [] }, /non-empty/],
     [{ messages: 'hi' }, /non-empty/],
     [{ messages: [{ role: 'user' }] }, /parts/],
-    [
-      {
-        messages: Array.from({ length: MAX_MESSAGES + 1 }, () => msg.messages[0]),
-      },
-      /too many/,
-    ],
   ])('rejects %j', (body, error) => {
     const out = validateChatBody(body);
     expect('error' in out && out.error).toMatch(error);

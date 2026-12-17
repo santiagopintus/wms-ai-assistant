@@ -2,7 +2,7 @@
 
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport, type UIMessage } from 'ai';
-import { Check, Copy, RotateCcw, SendHorizonal, Sparkles } from 'lucide-react';
+import { Check, Copy, RotateCcw, SendHorizonal, Sparkles, SquarePen } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 
@@ -111,7 +111,10 @@ export function CopilotSidebar({ isVisible }: { isVisible: boolean }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const isFollowing = useRef(true);
 
-  const { messages, sendMessage, regenerate, status, error } = useChat({
+  // A new id makes useChat start over with a fresh, empty chat.
+  const [conversation, setConversation] = useState(0);
+  const { messages, sendMessage, regenerate, stop, status, error } = useChat({
+    id: `copilot-${conversation}`,
     transport: new DefaultChatTransport({ api: `${BACKEND_URL}/api/chat` }),
   });
 
@@ -152,6 +155,14 @@ export function CopilotSidebar({ isVisible }: { isVisible: boolean }) {
     setDraft('');
   }
 
+  function startNewConversation() {
+    stop();
+    isFollowing.current = true;
+    setConversation((n) => n + 1);
+    // The button unmounts with the messages; don't lose keyboard focus.
+    if (window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus();
+  }
+
   const chatActions: ChatActions = { ask: send, retry: () => regenerate(), isBusy };
 
   function handleSubmit(event: React.FormEvent) {
@@ -164,6 +175,18 @@ export function CopilotSidebar({ isVisible }: { isVisible: boolean }) {
       <div className="flex h-12 shrink-0 items-center gap-2 px-4">
         <Sparkles className="size-4 text-primary" />
         <h2 className="text-sm font-semibold">{t('title')}</h2>
+        {messages.length > 0 && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={startNewConversation}
+            aria-label={t('newConversation')}
+            title={t('newConversation')}
+            className="ml-auto size-9 text-muted-foreground lg:size-8"
+          >
+            <SquarePen />
+          </Button>
+        )}
       </div>
 
       <Separator />

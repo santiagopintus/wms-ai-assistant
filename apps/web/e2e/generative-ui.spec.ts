@@ -82,6 +82,27 @@ test('data that breaks the contract is refused, not painted', async ({ page }) =
   await expect(region.getByRole('table')).toHaveCount(0);
 });
 
+test('a new conversation clears the chat and the history sent to the model', async ({ page }) => {
+  await mockBackend(page);
+  await openCopilot(page);
+  const newConversation = page.getByRole('button', { name: 'New conversation' });
+  await expect(newConversation).toHaveCount(0);
+
+  await ask(page, 'Show me the full inventory');
+  await expect(page.getByRole('region', { name: 'Inventory' })).toBeVisible();
+  await newConversation.click();
+
+  await expect(page.getByRole('region', { name: 'Inventory' })).toHaveCount(0);
+  await expect(newConversation).toHaveCount(0);
+  const suggestion = page.getByRole('button', { name: 'Which items are low on stock?' });
+  const request = page.waitForRequest(
+    (r) => r.url().endsWith('/api/chat') && r.method() === 'POST'
+  );
+  await suggestion.click();
+  expect((await request).postDataJSON().messages).toHaveLength(1);
+  await expect(page.getByRole('region', { name: 'Below reorder threshold' })).toBeVisible();
+});
+
 test('components are translated', async ({ page }) => {
   await mockBackend(page);
   await openCopilot(page, 'es');

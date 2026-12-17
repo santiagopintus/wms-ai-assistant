@@ -59,7 +59,8 @@ Create a new key in the Groq console, set it on the backend, redeploy, then revo
 - Rate limits per client IP: `/api/chat` 10 turns/minute and 200/day; other `/api/*` routes 120 requests/minute.
   Over the limit the API answers `429 {"error":"rate_limited"}` and the chat shows a localized "too fast" message.
   Behind a proxy set `TRUST_PROXY=1`, or every user shares the proxy's IP and one bucket.
-- JSON bodies are capped at 1 MB and conversations at 50 messages; the agent loop at 5 steps per turn.
+- JSON bodies are capped at 1 MB; the agent loop at 5 steps per turn. The model receives at most the last 20
+  messages, with tool results only for the last 3 turns, and the model call is aborted if the client disconnects.
 - Malformed or oversized bodies get a JSON `400`/`413`, never a stack trace.
 
 **MCP server** (`apps/mcp-server/src/app.ts`):
@@ -130,7 +131,7 @@ APIs change between minor releases. Upgrade them deliberately and run the full t
 
 `npm audit --omit=dev` known findings, accepted until their major upgrades are planned:
 
-| Package                                    | Advisory                                                                                                                                  | Why it is accepted                                                                                                                                        |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `zod` 3.x                                  | Memory exhaustion validating oversized constrained collections ([GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)) | Fix is zod 4 (breaking, also for the MCP SDK schemas). Inputs reaching zod are capped first: 1 MB / 50 messages at the backend, 100 KB at the MCP server. |
-| `@fastify/busboy` (via `undici` in `ai` 5) | Multipart parsing issues                                                                                                                  | Fix is `ai` 6 (breaking). The app never parses multipart bodies (`Response.formData()`).                                                                  |
+| Package                                    | Advisory                                                                                                                                  | Why it is accepted                                                                                                                          |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `zod` 3.x                                  | Memory exhaustion validating oversized constrained collections ([GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)) | Fix is zod 4 (breaking, also for the MCP SDK schemas). Inputs reaching zod are capped first: 1 MB at the backend, 100 KB at the MCP server. |
+| `@fastify/busboy` (via `undici` in `ai` 5) | Multipart parsing issues                                                                                                                  | Fix is `ai` 6 (breaking). The app never parses multipart bodies (`Response.formData()`).                                                    |

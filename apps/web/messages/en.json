@@ -18,6 +18,7 @@
     },
     "copilot": {
       "title": "Copilot",
+      "newConversation": "New conversation",
       "emptyState": "Ask a question about your inventory to get started.",
       "inputPlaceholder": "Ask the copilot...",
       "thinking": "Thinking...",

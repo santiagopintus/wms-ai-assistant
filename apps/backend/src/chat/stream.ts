@@ -56,7 +56,10 @@ When a follow-up asks you to filter, sort, or narrow down a list you
 already retrieved (e.g. "only show me the ones in category X", "just the
 top 3 of those"), do not fetch the data again — apply the requested
 condition against the fields of the data you already have and reply with
-only the rows that satisfy it. If nothing matches, say so plainly.`;
+only the rows that satisfy it. If nothing matches, say so plainly. Tool
+results from older turns are removed from the conversation: if the data a
+follow-up needs is no longer there, call the tool again instead of relying
+on your earlier replies.`;
 
 export type ChatErrorKind = 'mcp_unavailable' | 'model_error';
 
@@ -79,8 +82,10 @@ export function classifyError(error: unknown): {
 
 /** Agent loop cap: tool round-trips + the final answer, per chat turn. */
 export const MAX_STEPS = 5;
-/** Longest conversation accepted; the UI keeps far fewer in a session. */
-export const MAX_MESSAGES = 50;
+/** Most recent messages sent to the model; older ones are dropped, not rejected. */
+export const MAX_HISTORY_MESSAGES = 20;
+/** Latest user turns (the current one included) that keep their tool results. */
+export const FULL_TURNS = 3;
 
 export interface ChatDeps {
   model: LanguageModel;
@@ -92,11 +97,31 @@ export function validateChatBody(body: unknown): { messages: UIMessage[] } | { e
   const messages = (body as { messages?: unknown } | undefined)?.messages;
   if (!Array.isArray(messages) || messages.length === 0)
     return { error: 'messages must be a non-empty array' };
-  if (messages.length > MAX_MESSAGES) return { error: `too many messages (max ${MAX_MESSAGES})` };
   if (!messages.every((m) => m && typeof m === 'object' && Array.isArray((m as UIMessage).parts))) {
     return { error: 'every message needs a parts array' };
   }
   return { messages: messages as UIMessage[] };
+}
+
+/**
+ * Bound what each turn costs: the UI sends the whole conversation, tool results
+ * included, so without this every old table is paid for again on every message.
+ * Recent turns stay intact because follow-ups filter the data they returned;
+ * older ones keep only their text.
+ */
+export function trimHistory(messages: UIMessage[]): UIMessage[] {
+  let recent = messages.slice(-MAX_HISTORY_MESSAGES);
+  // Don't open with a reply whose question was cut off.
+  const firstUser = recent.findIndex((m) => m.role === 'user');
+  if (firstUser > 0) recent = recent.slice(firstUser);
+
+  const userIndexes = recent.flatMap((m, i) => (m.role === 'user' ? [i] : []));
+  const fullFrom = userIndexes.at(-FULL_TURNS) ?? 0;
+  return recent.flatMap((m, i) => {
+    if (i >= fullFrom) return [m];
+    const parts = m.parts.filter((p) => p.type === 'text');
+    return parts.length > 0 ? [{ ...m, parts }] : [];
+  });
 }
 
 export function createChatHandler(deps: ChatDeps) {
@@ -130,7 +155,7 @@ export function createChatHandler(deps: ChatDeps) {
 
     let modelMessages;
     try {
-      modelMessages = convertToModelMessages(messages);
+      modelMessages = convertToModelMessages(trimHistory(messages));
     } catch (error) {
       close();
       log.warn('invalid chat messages', errorFields(error));
@@ -141,12 +166,19 @@ export function createChatHandler(deps: ChatDeps) {
       return;
     }
 
+    // Stop paying for a reply nobody will read (new conversation, closed tab).
+    const abort = new AbortController();
+    res.on('close', () => {
+      if (!res.writableFinished) abort.abort();
+    });
+
     const result = streamText({
       model: deps.model,
       system: SYSTEM_PROMPT,
       messages: modelMessages,
       tools,
       stopWhen: stepCountIs(MAX_STEPS),
+      abortSignal: abort.signal,
       onFinish: ({ steps, totalUsage, finishReason }) => {
         log.info('chat turn finished', {
           steps: steps.length,
