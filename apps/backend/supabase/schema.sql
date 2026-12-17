@@ -37,3 +37,11 @@ create index if not exists idx_order_items_product_id on order_items(product_id)
 create index if not exists idx_order_items_order_id on order_items(order_id);
 create index if not exists idx_orders_ordered_at on orders(ordered_at);
 create index if not exists idx_products_sku on products(sku);
+
+-- Keep Supabase's public API roles out: no policy means no rows. The owner role
+-- (backend, seed) bypasses this; the MCP role gets read policies in
+-- apps/mcp-server/supabase/readonly-role.sql.
+alter table products enable row level security;
+alter table inventory enable row level security;
+alter table orders enable row level security;
+alter table order_items enable row level security;
